@@ -1,0 +1,109 @@
+EVIDENCIA T2-18 - Prueba de flujo de moderacion completo (HU-05 a HU-09)
+Responsable: Tolo-33 (D08)
+Fecha: 2026-11-29
+Base: PostgreSQL 16, base nueva y vacia, migraciones V1-V4 de main @ d6db906
+Script: base-de-datos/migraciones/verificacion_T2-18.sql (se deshace al final con ROLLBACK)
+Flujo: crear -> rechazar -> editar -> reenviar -> aprobar -> catalogo
+
+OBSERVACIONES PARA T2-10 (no bloquean T2-18):
+ - AuctionService.create no guarda el evento ENVIADA en auction_status_events.
+ - AuctionService.resubmit (rama feat/t2-09-auctions-mine) no guarda el evento REENVIADA.
+   La V4 ya acepta esos tipos de evento; falta que el backend los registre.
+
+=================== SALIDA COMPLETA ===================
+OK V1__create_users_categories.sql
+OK V2__create_auctions.sql
+OK V3__seed_categories.sql
+OK V4__create_moderation_audit.sql
+
+Pager usage is off.
+BEGIN
+CREATE TABLE
+CREATE FUNCTION
+CREATE FUNCTION
+INSERT 0 3
+SELECT 1
+INSERT 0 1
+INSERT 0 1
+DO
+INSERT 0 1
+SELECT 1
+psql:verificacion_T2-18.sql:95: NOTICE:  OK    1: HU-05 subasta creada en PENDIENTE_REVISION, ronda 1, version 1
+
+psql:verificacion_T2-18.sql:98: NOTICE:  OK    2: HU-07 la subasta aparece en la bandeja de pendientes del ADMIN
+
+psql:verificacion_T2-18.sql:101: NOTICE:  OK    3: HU-09 la subasta pendiente NO aparece en el catalogo
+
+psql:verificacion_T2-18.sql:110: NOTICE:  OK    4: Rechazo sin motivo valido (menos de 10 caracteres) es bloqueado
+
+DO
+psql:verificacion_T2-18.sql:128: NOTICE:  OK    5: HU-07 rechazo guardado: estado RECHAZADA y version rechazada = 1
+
+psql:verificacion_T2-18.sql:134: NOTICE:  OK    6: Segunda decision en la misma ronda 1 es bloqueada (UNIQUE)
+
+psql:verificacion_T2-18.sql:137: NOTICE:  OK    7: HU-09 la subasta rechazada NO aparece en el catalogo
+
+psql:verificacion_T2-18.sql:143: NOTICE:  OK    8: Reenvio sin cambios no es posible (version actual = version rechazada)
+
+UPDATE 1
+psql:verificacion_T2-18.sql:159: NOTICE:  OK    9: HU-06 edicion guardada: version de contenido sube a 2, sigue RECHAZADA
+
+UPDATE 1
+psql:verificacion_T2-18.sql:169: NOTICE:  OK    10: HU-08 reenvio: vuelve a PENDIENTE_REVISION en ronda 2
+
+psql:verificacion_T2-18.sql:172: NOTICE:  OK    11: HU-09 la subasta reenviada (pendiente) NO aparece en el catalogo
+
+psql:verificacion_T2-18.sql:179: NOTICE:  OK    12: Activar sin fechas de aprobacion es bloqueado (CHECK de fechas)
+
+DO
+psql:verificacion_T2-18.sql:199: NOTICE:  OK    13: HU-07 aprobacion: ACTIVA con approved_at, starts_at y ends_at = inicio + 48 h
+
+psql:verificacion_T2-18.sql:205: NOTICE:  OK    14: Segunda decision en la ronda 2 es bloqueada (UNIQUE)
+
+psql:verificacion_T2-18.sql:213: NOTICE:  OK    15: HU-09 la subasta aprobada SI aparece en el catalogo con el contenido corregido
+
+psql:verificacion_T2-18.sql:220: NOTICE:  OK    16: Cero filtraciones: ninguna subasta PENDIENTE o RECHAZADA en el catalogo
+
+psql:verificacion_T2-18.sql:224: NOTICE:  OK    17: La bandeja ADMIN ya no muestra la subasta aprobada; si muestra la de control
+
+psql:verificacion_T2-18.sql:231: NOTICE:  OK    18: Historial de decisiones: ronda 1 RECHAZAR (v1) y ronda 2 APROBAR (v2)
+
+psql:verificacion_T2-18.sql:235: NOTICE:  OK    19: Eventos de estado: RECHAZADA y luego APROBADA
+
+psql:verificacion_T2-18.sql:239: NOTICE:  OK    20: La auditoria no se puede borrar ni modificar (append-only)
+
+--- Subasta del flujo (estado final) ---
+ id | status | review_round | content_version | rejected_content_version | duration_hours | starting_price | aprobada | duracion 
+----+--------+--------------+-----------------+--------------------------+----------------+----------------+----------+----------
+  3 | ACTIVA |            2 |               2 |                        1 |             48 |         420000 | t        | 2 days
+
+--- moderation_reviews ---
+ review_round | reviewed_version | decision |                          reason                          
+--------------+------------------+----------+----------------------------------------------------------
+            1 |                1 | RECHAZAR | Falta indicar la talla exacta y el estado de los frenos.
+            2 |                2 | APROBAR  | 
+(2 rows)
+
+--- auction_status_events ---
+ event_type |    from_status     | to_status |                          notes                           
+------------+--------------------+-----------+----------------------------------------------------------
+ RECHAZADA  | PENDIENTE_REVISION | RECHAZADA | Falta indicar la talla exacta y el estado de los frenos.
+ APROBADA   | PENDIENTE_REVISION | ACTIVA    | 
+(2 rows)
+
+--- Catalogo publico (consulta de AuctionRepository.findPage) ---
+ id |              title              | status | categoria 
+----+---------------------------------+--------+-----------
+  3 | Bicicleta de ruta talla M T2-18 | ACTIVA | Otros
+
+--- Bandeja de pendientes ADMIN ---
+ id |          title          |       status       | review_round 
+----+-------------------------+--------------------+--------------
+  1 | Control pendiente T2-18 | PENDIENTE_REVISION |            1
+
+--- Resumen ---
+            resultado             
+----------------------------------
+ T2-18: 20 de 20 pruebas exitosas
+
+ROLLBACK
