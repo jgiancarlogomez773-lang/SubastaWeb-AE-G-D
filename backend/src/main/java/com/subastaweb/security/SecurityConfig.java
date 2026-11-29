@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -29,8 +30,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  * USER o ADMIN ... el resto de /api/v1/** (logout, me, ...)
  * </pre>
  *
- * CSRF se desactiva porque la API es JSON/multipart con cookie SameSite=Lax y
- * CORS restringido al frontend.
+ * CSRF se desactiva porque la API es JSON/multipart con cookie SameSite=Lax y CORS restringido al frontend.
  */
 @Configuration
 public class SecurityConfig {
@@ -47,15 +47,15 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
-            SecurityContextRepository securityContextRepository,
-            RestAuthenticationEntryPoint entryPoint,
-            RestAccessDeniedHandler accessDeniedHandler) throws Exception {
+                                            SecurityContextRepository securityContextRepository,
+                                            RestAuthenticationEntryPoint entryPoint,
+                                            RestAccessDeniedHandler accessDeniedHandler) throws Exception {
         http
-                .csrf(csrf -> csrf.disable())
+                .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
-                .formLogin(form -> form.disable())
-                .httpBasic(basic -> basic.disable())
-                .logout(logout -> logout.disable())
+                .formLogin(AbstractHttpConfigurer::disable)
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .logout(AbstractHttpConfigurer::disable)
                 .securityContext(sc -> sc.securityContextRepository(securityContextRepository))
                 .sessionManagement(sm -> sm
                         .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
@@ -69,7 +69,7 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auctions").permitAll()
                         .requestMatchers(AntPathRequestMatcher.antMatcher(HttpMethod.GET, "/api/v1/auctions/{id:\\d+}"))
-                        .permitAll()
+                                .permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/auctions").hasRole("USER")
                         .requestMatchers("/api/v1/**").authenticated()
