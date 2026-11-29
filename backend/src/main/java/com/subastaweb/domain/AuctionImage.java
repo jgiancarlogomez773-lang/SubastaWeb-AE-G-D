@@ -33,6 +33,7 @@ public class AuctionImage {
     @Column(name = "file_size_bytes", nullable = false)
     private int fileSizeBytes;
 
+    // "position" va entre comillas porque es palabra clave de SQL.
     @Column(name = "`position`", nullable = false)
     private short position;
 

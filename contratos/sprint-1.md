@@ -104,6 +104,26 @@ Campos: `title`, `description`, `categoryId`, `startingPrice`, `durationHours`, 
 - Pruebas positivas y negativas ejecutadas; sin errores P0.
 - Contrato API y migración revisados; documentación afectada actualizada.
 
+## 8.1 Trazabilidad de los criterios de aceptación
+
+Cada criterio de las historias tiene una prueba automática en `backend/src/test/java/com/subastaweb/` (clase y método). Las casillas de las historias se marcan al firmar la sección 9, después de confirmar que estas pruebas pasan con `mvn test` y de revisar la evidencia de T1-18 (issue #30).
+
+| Historia | Criterio | Prueba |
+| --- | --- | --- |
+| HU-01 | Correo nuevo válido: se registra USER y devuelve 201 | `AuthIntegrationTest.registerCreatesUserWithHashedPassword` |
+| HU-01 | Correo repetido (otra capitalización): 409 | `AuthIntegrationTest.registerWithSameEmailIgnoringCaseReturns409` |
+| HU-01 | Se ignora el rol ADMIN solicitado | `AuthIntegrationTest.registerIgnoresRequestedAdminRole` |
+| HU-02 | USER válido inicia sesión y consulta su sesión; cerrar sesión la invalida | `AuthIntegrationTest.loginThenMeThenLogout` |
+| HU-02 | Contraseña incorrecta o correo inexistente: 401 | `AuthIntegrationTest.loginWithWrongPasswordOrUnknownEmailReturns401` |
+| HU-03 | USER en `/admin`: 403 | `AuthorizationIntegrationTest.adminRouteAsUserReturns403` |
+| HU-03 | Sin sesión en ruta privada: 401 | `AuthorizationIntegrationTest.adminRouteWithoutSessionReturns401` |
+| HU-03 | Recurso de otro vendedor: se deniega sin revelar datos | `AuctionAccessPolicyTest.nonOwnerGetsForbiddenWithoutDetails` |
+| HU-04 | Datos e imagen permitida: se guarda PENDIENTE_REVISION | `AuctionIntegrationTest.validRequestIsStoredAsPendingReviewWithItsImage` |
+| HU-04 | Solicitud pendiente no aparece en el catálogo público | `CatalogIntegrationTest.catalogShowsOnlyActiveAndFinalizedAuctionsWithoutSession` |
+| HU-04 | Imagen inválida o precio fuera de rango: error sin persistencia parcial | `AuctionIntegrationTest.invalidImageReturns422WithoutPartialPersistence`, `priceBelowMinimumReturns422` |
+
+Verificación integrada con API y base de datos reales: issue #30 (T1-18).
+
 ## 9. Firma de aceptación
 
 | Rol | Responsable | Fecha | Aceptado |
