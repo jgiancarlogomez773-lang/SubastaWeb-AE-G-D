@@ -1,0 +1,89 @@
+T2-11 - Verificacion en PostgreSQL
+Fecha: 2026-11-29 01:18:28
+Base de datos: subastaweb_pruebas
+
+GET /api/v1/admin/auctions/pending
+HTTP: 200
+[{"id":3,"title":"Reloj antiguo","description":"Reloj antiguo en excelente estado de conservacion.","categoryId":5,"startingPrice":50000,"durationHours":48,"status":"PENDIENTE_REVISION","reviewRound":1,"contentVersion":1,"createdAt":"2026-11-29T06:16:36.062204Z"},{"id":4,"title":"Computador portatil","description":"Computador portatil en buenas condiciones de funcionamiento.","categoryId":1,"startingPrice":800000,"durationHours":48,"status":"PENDIENTE_REVISION","reviewRound":1,"contentVersion":1,"createdAt":"2026-11-29T06:16:36.063113Z"}]
+
+GET /api/v1/admin/auctions/pending?title=reloj
+HTTP: 200
+[{"id":3,"title":"Reloj antiguo","description":"Reloj antiguo en excelente estado de conservacion.","categoryId":5,"startingPrice":50000,"durationHours":48,"status":"PENDIENTE_REVISION","reviewRound":1,"contentVersion":1,"createdAt":"2026-11-29T06:16:36.062204Z"}]
+
+GET /api/v1/admin/auctions/pending?categoryId=1
+HTTP: 200
+[{"id":4,"title":"Computador portatil","description":"Computador portatil en buenas condiciones de funcionamiento.","categoryId":1,"startingPrice":800000,"durationHours":48,"status":"PENDIENTE_REVISION","reviewRound":1,"contentVersion":1,"createdAt":"2026-11-29T06:16:36.063113Z"}]
+
+GET /api/v1/admin/auctions/pending?title=RELOJ&categoryId=5
+HTTP: 200
+[{"id":3,"title":"Reloj antiguo","description":"Reloj antiguo en excelente estado de conservacion.","categoryId":5,"startingPrice":50000,"durationHours":48,"status":"PENDIENTE_REVISION","reviewRound":1,"contentVersion":1,"createdAt":"2026-11-29T06:16:36.062204Z"}]
+
+GET /api/v1/admin/auctions/pending?title=reloj&categoryId=1
+HTTP: 200
+[]
+
+GET /api/v1/admin/auctions/pending?categoryId=2
+HTTP: 200
+[]
+
+GET /api/v1/admin/auctions/pending?title=inexistente
+HTTP: 200
+[]
+
+VERIFICACION DE PRERREQUISITOS
+
+T1-14:
+Permisos de rol, propiedad y visibilidad de
+subastas comprobados mediante pruebas automatizadas.
+
+T2-15:
+Migracion V4 de auditoria implementada y
+verificada en PostgreSQL.
+
+Evidencia relacionada:
+evidencia_T2-15.txt
+verificacion_T2-15.sql
+
+VERIFICACION AUTOMATIZADA COMPLEMENTARIA
+
+Entorno: H2 en modo PostgreSQL.
+
+Casos comprobados:
+- ADMIN autorizado: HTTP 200.
+- USER sin permisos: HTTP 403.
+- Solicitud sin autenticacion: HTTP 401.
+- Solo se devuelven subastas pendientes.
+- Las subastas activas y rechazadas se excluyen.
+- Filtros por titulo y categoria.
+- Filtros combinados.
+- Consultas sin coincidencias.
+- Ronda y version actual del contenido.
+
+Ultima ejecucion completa del backend:
+Comando: mvn test
+Pruebas ejecutadas: 66
+Fallos: 0
+Errores: 0
+Omitidas: 0
+BUILD SUCCESS
+
+Las 66 pruebas corresponden al conjunto completo
+del backend, no exclusivamente a T2-11.
+
+CRITERIO DE SALIDA / DoD
+
+Solo ADMIN recibe registros pendientes.
+USER obtiene HTTP 403.
+
+Resultado: CUMPLIDO EN ENTORNO LOCAL.
+
+OBSERVACIONES
+
+Las respuestas HTTP registradas al inicio de este
+archivo corresponden a pruebas reales en PostgreSQL.
+
+Las comprobaciones automatizadas complementarias
+se realizaron en H2 en modo PostgreSQL.
+
+Pendiente: integracion formal con origin/main,
+validacion final y publicacion en GitHub.

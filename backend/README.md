@@ -44,4 +44,3 @@ La duración de una subasta solo puede ser 24, 48 o 72 horas (RN-06).
 |-------|----------------|
 | T2-13 | `GET /auctions?page=0&size=12` — catálogo público paginado, solo ACTIVA y FINALIZADA (más recientes primero, `size` máx. 50) |
 | T2-14 | `GET /auctions/{id}` — detalle con DTO público sin datos del vendedor; una subasta privada responde 404 (`AUCTION_NOT_PUBLIC`) salvo a su dueño ("Público o dueño") |
-

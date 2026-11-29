@@ -7,6 +7,7 @@ import com.subastaweb.domain.Role;
 import com.subastaweb.domain.User;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Objects;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpSession;
@@ -56,7 +57,7 @@ class CatalogIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.items[?(@.status == 'RECHAZADA')]").isEmpty())
                 .andExpect(jsonPath("$.items[0].category.name").isNotEmpty())
                 .andExpect(jsonPath("$.items[0].seller").doesNotExist())
-                .andExpect(content().string(Matchers.not(Matchers.containsString(SELLER_EMAIL))));
+                .andExpect(content().string(Objects.requireNonNull(Matchers.not(Matchers.containsString(SELLER_EMAIL)))));
     }
 
     @Test
@@ -124,7 +125,7 @@ class CatalogIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.startingPrice").value(50000))
                 .andExpect(jsonPath("$.seller").doesNotExist())
                 .andExpect(jsonPath("$.sellerId").doesNotExist())
-                .andExpect(content().string(Matchers.not(Matchers.containsString(SELLER_EMAIL))));
+                .andExpect(content().string(Objects.requireNonNull(Matchers.not(Matchers.containsString(SELLER_EMAIL)))));
     }
 
     @Test
@@ -138,8 +139,9 @@ class CatalogIntegrationTest extends IntegrationTestBase {
             mvc.perform(get("/api/v1/auctions/" + auction.getId()))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.code").value("AUCTION_NOT_PUBLIC"))
-                    .andExpect(content().string(Matchers.not(Matchers.containsString(auction.getTitle()))));
-            mvc.perform(get("/api/v1/auctions/" + auction.getId()).session(other))
+                    .andExpect(content().string(Objects.requireNonNull(
+        Matchers.not(Matchers.containsString(auction.getTitle())))));
+            mvc.perform(get("/api/v1/auctions/" + auction.getId()).session(Objects.requireNonNull(other)))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.code").value("AUCTION_NOT_PUBLIC"));
         }
@@ -152,11 +154,11 @@ class CatalogIntegrationTest extends IntegrationTestBase {
         createUser("admin@example.test", PASSWORD, Role.ADMIN);
         MockHttpSession adminSession = login("admin@example.test", PASSWORD);
 
-        mvc.perform(get("/api/v1/auctions/" + pending.getId()).session(sellerSession))
+        mvc.perform(get("/api/v1/auctions/" + pending.getId()).session(Objects.requireNonNull(sellerSession)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PENDIENTE_REVISION"));
         // El ADMIN revisa por /admin/auctions/pending; este detalle es "Público o dueño".
-        mvc.perform(get("/api/v1/auctions/" + pending.getId()).session(adminSession))
+        mvc.perform(get("/api/v1/auctions/" + pending.getId()).session(Objects.requireNonNull(adminSession)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("AUCTION_NOT_PUBLIC"));
     }

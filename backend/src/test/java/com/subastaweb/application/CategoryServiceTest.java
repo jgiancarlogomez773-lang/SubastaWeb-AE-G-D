@@ -19,7 +19,9 @@ class CategoryServiceTest {
         when(repository.findByActiveTrueOrderByNameAsc())
                 .thenReturn(List.of(new Category("Arte", "arte", true), new Category("Hogar", "hogar", true)));
 
-        assertThat(service.listActive()).extracting(Category::getName).containsExactly("Arte", "Hogar");
+        assertThat(service.listActive())
+        .extracting(category -> category.getName())
+        .containsExactly("Arte", "Hogar");
     }
 
     @Test

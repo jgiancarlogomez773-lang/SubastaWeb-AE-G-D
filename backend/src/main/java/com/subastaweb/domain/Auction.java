@@ -11,12 +11,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import java.math.BigDecimal;
 import java.time.Instant;
+import java.math.BigDecimal;
 
 /**
- * Tabla auctions (V2 oficial). Las demás columnas (min_increment, review_round, content_version, fechas de
- * aprobación/cierre, updated_at...) las llena la base con sus valores por defecto o las usarán sprints posteriores.
+ * Entidad de subasta basada en la migración V2 oficial.
+ * Incluye los estados, fechas y versiones necesarias
+ * para la moderación administrativa y el catálogo público.
  */
 @Entity
 @Table(name = "auctions")
@@ -40,15 +41,28 @@ public class Auction {
     @Column(nullable = false, length = 2000)
     private String description;
 
+    /** La base usa NUMERIC(14,0). */
     @Column(name = "starting_price", nullable = false, precision = 14, scale = 0)
     private BigDecimal startingPrice;
 
+    /** La base usa SMALLINT. */
     @Column(name = "duration_hours", nullable = false)
     private short durationHours;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 22)
     private AuctionStatus status;
+    @Column(name = "review_round", nullable = false)
+    private int reviewRound = 1;
+
+    @Column(name = "content_version", nullable = false)
+    private int contentVersion = 1;
+
+    @Column(name = "rejected_content_version", nullable = false)
+    private int rejectedContentVersion = 0;
+
+    @Column(name = "approved_at")
+    private Instant approvedAt;
 
     @Column(name = "starts_at")
     private Instant startsAt;
@@ -63,7 +77,7 @@ public class Auction {
     }
 
     public Auction(User seller, Category category, String title, String description,
-                   long startingPrice, int durationHours, AuctionStatus status) {
+            long startingPrice, int durationHours, AuctionStatus status) {
         this.seller = seller;
         this.category = category;
         this.title = title;
@@ -106,6 +120,48 @@ public class Auction {
         return status;
     }
 
+    public void approve(Instant decisionTime) {
+        if (status != AuctionStatus.PENDIENTE_REVISION) {
+            throw new DomainException(
+                    ErrorCode.MODERATION_CONFLICT,
+                    "La subasta ya no está pendiente de revisión.");
+        }
+
+        this.status = AuctionStatus.ACTIVA;
+        this.approvedAt = decisionTime;
+        this.startsAt = decisionTime;
+        this.endsAt = decisionTime.plus(
+                durationHours,
+                java.time.temporal.ChronoUnit.HOURS);
+    }
+
+    public void reject() {
+        if (status != AuctionStatus.PENDIENTE_REVISION) {
+            throw new DomainException(
+                    ErrorCode.MODERATION_CONFLICT,
+                    "La subasta ya no está pendiente de revisión.");
+        }
+
+        this.status = AuctionStatus.RECHAZADA;
+        this.rejectedContentVersion = this.contentVersion;
+    }
+
+    public int getReviewRound() {
+        return reviewRound;
+    }
+
+    public int getContentVersion() {
+        return contentVersion;
+    }
+
+    public int getRejectedContentVersion() {
+        return rejectedContentVersion;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
     public Instant getStartsAt() {
         return startsAt;
     }
@@ -114,7 +170,4 @@ public class Auction {
         return endsAt;
     }
 
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
 }

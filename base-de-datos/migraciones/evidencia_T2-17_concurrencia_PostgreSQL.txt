@@ -1,0 +1,80 @@
+SUBASTAWEB - EVIDENCIA COMPLEMENTARIA T2-17
+Prueba de concurrencia real en PostgreSQL
+Fecha: 2026-11-29
+Motor: PostgreSQL 16.16
+Base de datos: subastaweb_pruebas
+
+1. PREPARACION
+Subasta: 7
+Estado inicial: PENDIENTE_REVISION
+Ronda: 1
+Version: 1
+Administrador 1: ID 6
+Administrador 2: ID 8
+
+2. PROCEDIMIENTO
+- Crear una subasta pendiente de prueba.
+- Utilizar dos administradores diferentes.
+- Iniciar una transaccion manual en PostgreSQL.
+- Bloquear la subasta mediante SELECT FOR UPDATE.
+- Enviar dos solicitudes HTTP mediante Start-Job.
+- Utilizar sesiones independientes.
+- Consultar pg_stat_activity y pg_blocking_pids.
+- Liberar el bloqueo mediante ROLLBACK.
+- Verificar respuestas HTTP y registros persistidos.
+
+3. EVIDENCIA DE CONTENCION
+PID 5884:
+Estado: active
+Tipo de espera: Lock
+Evento: transactionid
+Bloqueado por: 30160
+
+PID 30840:
+Estado: active
+Tipo de espera: Lock
+Evento: tuple
+Bloqueado por: 5884
+
+Dos conexiones esperando bloqueos simultaneamente.
+
+4. RESULTADOS HTTP
+Administrador 6 - APROBAR - HTTP 200
+Administrador 8 - RECHAZAR - HTTP 409
+
+5. INTEGRIDAD FINAL
+Subasta: 7
+Estado: ACTIVA
+Ronda: 1
+Version: 1
+Version rechazada: 0
+Cantidad de revisiones: 1
+Cantidad de eventos: 1
+Revision: ID 9
+Evento: ID 7
+Administrador ganador: ID 6
+Decision persistida: APROBAR
+Evento persistido: APROBADA
+Estado anterior: PENDIENTE_REVISION
+Estado nuevo: ACTIVA
+
+6. EVIDENCIAS RELACIONADAS
+verificacion_T2-17.sql
+evidencia_T2-17.txt
+evidencia_T2-12_PostgreSQL.txt
+
+7. OBSERVACIONES
+Los datos fueron preparados mediante SQL.
+Las decisiones se realizaron mediante la API real.
+La contencion fue provocada de manera controlada.
+Este documento consolida resultados observados.
+No es una captura automatica de la consola.
+La prueba de reenvio mediante SQL no sustituye
+la futura verificacion del flujo completo por API.
+
+8. CONCLUSION
+Prueba de concurrencia: SUPERADA.
+Una sola decision aceptada por ronda y version.
+Segunda decision bloqueada con HTTP 409.
+Sin duplicacion de revisiones ni eventos.
+Integridad de la subasta conservada.

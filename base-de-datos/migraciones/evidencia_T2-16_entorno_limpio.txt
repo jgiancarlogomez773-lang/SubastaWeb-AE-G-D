@@ -1,0 +1,38 @@
+ version |       description       | success
+---------+-------------------------+---------
+ 1       | create users categories | t
+ 2       | create auctions         | t
+ 3       | seed categories         | t
+ 4       | create moderation audit | t
+(4 rows)
+
+BEGIN
+psql.exe : psql:../base-de-datos/migraciones/verificacion_T2-16.sql:191: NOTICE:  OK 1:
+subasta valida aceptada
+En línea: 1 Carácter: 1
++ & "C:\Program Files\PostgreSQL\16\bin\psql.exe" -h localhost -p 5432  ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (psql:../base-de...valida aceptada:String) [], Rem
+   oteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+psql:../base-de-datos/migraciones/verificacion_T2-16.sql:191: NOTICE:  OK 2: ronda invalida
+rechazada
+psql:../base-de-datos/migraciones/verificacion_T2-16.sql:191: NOTICE:  OK 3: version invalida
+rechazada
+psql:../base-de-datos/migraciones/verificacion_T2-16.sql:191: NOTICE:  OK 4: version rechazada
+negativa bloqueada
+psql:../base-de-datos/migraciones/verificacion_T2-16.sql:191: NOTICE:  OK 5: version rechazada
+futura bloqueada
+psql:../base-de-datos/migraciones/verificacion_T2-16.sql:191: NOTICE:  OK 6: estado invalido
+rechazado
+psql:../base-de-datos/migraciones/verificacion_T2-16.sql:191: NOTICE:  OK 7: activacion sin
+fechas bloqueada
+psql:../base-de-datos/migraciones/verificacion_T2-16.sql:191: NOTICE:  OK 8: decision con
+ronda invalida bloqueada
+psql:../base-de-datos/migraciones/verificacion_T2-16.sql:191: NOTICE:  OK 9: decision con
+version invalida bloqueada
+psql:../base-de-datos/migraciones/verificacion_T2-16.sql:191: NOTICE:  T2-16: 9 de 9 pruebas
+exitosas
+DO
+ROLLBACK

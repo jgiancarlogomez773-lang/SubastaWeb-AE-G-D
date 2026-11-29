@@ -1,0 +1,81 @@
+ version |       description       | success
+---------+-------------------------+---------
+ 4       | create moderation audit | t
+(1 row)
+
+      table_name
+-----------------------
+ auction_status_events
+ moderation_reviews
+(2 rows)
+
+         tabla         |               restriccion                |                                                                                                         definicion
+-----------------------+------------------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ moderation_reviews    | ck_reviews_decision                      | CHECK (((decision)::text = ANY ((ARRAY['APROBAR'::character varying, 'RECHAZAR'::character varying])::text[])))
+ moderation_reviews    | ck_reviews_reason                        | CHECK (((((decision)::text = 'APROBAR'::text) AND (reason IS NULL)) OR (((decision)::text = 'RECHAZAR'::text) AND (reason IS NOT NULL) AND ((char_length(btrim(reason)) >= 10) AND (char_length(btrim(reason)) <= 500)))))
+ moderation_reviews    | ck_reviews_round                         | CHECK (((review_round >= 1) AND (reviewed_version >= 1)))
+ moderation_reviews    | moderation_reviews_admin_id_fkey         | FOREIGN KEY (admin_id) REFERENCES users(id) ON DELETE RESTRICT
+ moderation_reviews    | moderation_reviews_auction_id_fkey       | FOREIGN KEY (auction_id) REFERENCES auctions(id) ON DELETE RESTRICT
+ moderation_reviews    | moderation_reviews_pkey                  | PRIMARY KEY (id)
+ moderation_reviews    | uq_reviews_one_decision_per_round        | UNIQUE (auction_id, review_round)
+ auction_status_events | auction_status_events_actor_user_id_fkey | FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE RESTRICT
+ auction_status_events | auction_status_events_auction_id_fkey    | FOREIGN KEY (auction_id) REFERENCES auctions(id) ON DELETE RESTRICT
+ auction_status_events | auction_status_events_pkey               | PRIMARY KEY (id)
+ auction_status_events | ck_events_from                           | CHECK (((from_status IS NULL) OR ((from_status)::text = ANY ((ARRAY['PENDIENTE_REVISION'::character varying, 'RECHAZADA'::character varying, 'ACTIVA'::character varying, 'FINALIZADA'::character varying])::text[]))))
+ auction_status_events | ck_events_to                             | CHECK (((to_status)::text = ANY ((ARRAY['PENDIENTE_REVISION'::character varying, 'RECHAZADA'::character varying, 'ACTIVA'::character varying, 'FINALIZADA'::character varying])::text[])))
+ auction_status_events | ck_events_type                           | CHECK (((event_type)::text = ANY ((ARRAY['ENVIADA'::character varying, 'RECHAZADA'::character varying, 'REENVIADA'::character varying, 'APROBADA'::character varying, 'FINALIZADA'::character varying])::text[])))
+(13 rows)
+
+       tablename       |             indexname             |                                                         indexdef
+-----------------------+-----------------------------------+---------------------------------------------------------------------------------------------------------------------------
+ auction_status_events | auction_status_events_pkey        | CREATE UNIQUE INDEX auction_status_events_pkey ON public.auction_status_events USING btree (id)
+ auction_status_events | ix_events_auction                 | CREATE INDEX ix_events_auction ON public.auction_status_events USING btree (auction_id, occurred_at DESC)
+ moderation_reviews    | ix_reviews_auction                | CREATE INDEX ix_reviews_auction ON public.moderation_reviews USING btree (auction_id, reviewed_at DESC)
+ moderation_reviews    | moderation_reviews_pkey           | CREATE UNIQUE INDEX moderation_reviews_pkey ON public.moderation_reviews USING btree (id)
+ moderation_reviews    | uq_reviews_one_decision_per_round | CREATE UNIQUE INDEX uq_reviews_one_decision_per_round ON public.moderation_reviews USING btree (auction_id, review_round)
+(5 rows)
+
+         tabla         |                trigger                | habilitado |                                                                                      definicion
+-----------------------+---------------------------------------+------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ moderation_reviews    | trg_moderation_reviews_append_only    | O          | CREATE TRIGGER trg_moderation_reviews_append_only BEFORE DELETE OR UPDATE OR TRUNCATE ON public.moderation_reviews FOR EACH STATEMENT EXECUTE FUNCTION prevent_audit_mutation()
+ auction_status_events | trg_auction_status_events_append_only | O          | CREATE TRIGGER trg_auction_status_events_append_only BEFORE DELETE OR UPDATE OR TRUNCATE ON public.auction_status_events FOR EACH STATEMENT EXECUTE FUNCTION prevent_audit_mutation()
+(2 rows)
+
+psql.exe : psql:../base-de-datos/migraciones/verificacion_T2-15.sql:61: ERROR:  La auditoria
+es append-only: operacion UPDATE no permitida en moderation_reviews
+En línea: 1 Carácter: 1
++ & "C:\Program Files\PostgreSQL\16\bin\psql.exe" -h localhost -p 5432  ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (psql:../base-de...eration_reviews:String) [], Rem
+   oteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+CONTEXT:  funci├│n PL/pgSQL prevent_audit_mutation() en la l├¡nea 3 en RAISE
+psql:../base-de-datos/migraciones/verificacion_T2-15.sql:64: ERROR:  La auditoria es
+append-only: operacion DELETE no permitida en moderation_reviews
+CONTEXT:  funci├│n PL/pgSQL prevent_audit_mutation() en la l├¡nea 3 en RAISE
+psql:../base-de-datos/migraciones/verificacion_T2-15.sql:68: ERROR:  La auditoria es
+append-only: operacion UPDATE no permitida en auction_status_events
+CONTEXT:  funci├│n PL/pgSQL prevent_audit_mutation() en la l├¡nea 3 en RAISE
+psql:../base-de-datos/migraciones/verificacion_T2-15.sql:71: ERROR:  La auditoria es
+append-only: operacion DELETE no permitida en auction_status_events
+CONTEXT:  funci├│n PL/pgSQL prevent_audit_mutation() en la l├¡nea 3 en RAISE
+BEGIN
+psql:../base-de-datos/migraciones/verificacion_T2-15.sql:74: ERROR:  La auditoria es
+append-only: operacion TRUNCATE no permitida en moderation_reviews
+CONTEXT:  funci├│n PL/pgSQL prevent_audit_mutation() en la l├¡nea 3 en RAISE
+ROLLBACK
+BEGIN
+psql:../base-de-datos/migraciones/verificacion_T2-15.sql:78: ERROR:  La auditoria es
+append-only: operacion TRUNCATE no permitida en auction_status_events
+CONTEXT:  funci├│n PL/pgSQL prevent_audit_mutation() en la l├¡nea 3 en RAISE
+ROLLBACK
+ total_reviews
+---------------
+             0
+(1 row)
+
+ total_events
+--------------
+            0
+(1 row)

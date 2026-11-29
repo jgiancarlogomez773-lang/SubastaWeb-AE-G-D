@@ -63,7 +63,7 @@ public class AuthService {
     @Transactional(readOnly = true)
     public User authenticate(String email, String rawPassword) {
         Optional<User> user = users.findByEmail(normalizeEmail(email));
-        String hash = user.map(User::getPasswordHash).orElse(dummyHash);
+        String hash = user.map(u -> u.getPasswordHash()).orElse(dummyHash);
         boolean matches = !tooLong(rawPassword) && encoder.matches(rawPassword, hash);
         if (user.isEmpty() || !matches) {
             throw new DomainException(ErrorCode.INVALID_CREDENTIALS, "Correo o contraseña incorrectos.");

@@ -23,6 +23,6 @@ public enum AuctionStatus {
 
     /** Estados que aparecen en el catálogo público (ACTIVA y FINALIZADA). */
     public static List<AuctionStatus> publicStatuses() {
-        return Arrays.stream(values()).filter(AuctionStatus::isPublicVisible).toList();
+        return Arrays.stream(values()).filter(status -> status.isPublicVisible()).toList();
     }
 }
