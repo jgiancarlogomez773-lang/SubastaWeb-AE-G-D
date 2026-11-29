@@ -1,0 +1,169 @@
+SUBASTAWEB - EVIDENCIA T2-12
+Aprobar/rechazar con transaccion y auditoria
+Fecha: 2026-11-29
+Entorno: PostgreSQL 16.16
+Base de datos: subastaweb_pruebas
+
+1. APROBACION VALIDA
+Subasta: 4
+Administrador: 6
+Ronda: 1
+Version: 1
+HTTP: 200
+Estado final: ACTIVA
+Revision registrada: 7
+Evento registrado: 5
+Decision: APROBAR
+Evento: APROBADA
+Estado anterior: PENDIENTE_REVISION
+Estado nuevo: ACTIVA
+Fecha de aprobacion: 2026-11-29 02:15:14.335791-05
+Fecha de inicio: 2026-11-29 02:15:14.335791-05
+Fecha de finalizacion: 2026-12-01 02:15:14.335791-05
+Duracion configurada: 48 horas
+Duracion real: 48 horas
+Resultado: OK
+
+2. DOBLE DECISION SECUENCIAL
+Subasta: 4
+Segunda decision solicitada: RECHAZAR
+HTTP: 409
+Estado final: ACTIVA
+Ronda: 1
+Version: 1
+Version rechazada: 0
+Cantidad de revisiones: 1
+Cantidad de eventos: 1
+Resultado: OK
+
+3. RECHAZO VALIDO
+Subasta: 6
+Administrador: 6
+HTTP: 200
+Estado final: RECHAZADA
+Ronda: 1
+Version: 1
+Version rechazada: 1
+Revision registrada: 8
+Evento registrado: 6
+Decision: RECHAZAR
+Causa: El producto necesita una descripcion mas detallada.
+Evento: RECHAZADA
+Estado anterior: PENDIENTE_REVISION
+Estado nuevo: RECHAZADA
+Fecha de decision: 2026-11-29 02:18:58.006368-05
+approved_at: NULL
+starts_at: NULL
+ends_at: NULL
+Resultado: OK
+
+4. CONCURRENCIA REAL EN POSTGRESQL
+Subasta: 7
+Ronda: 1
+Version: 1
+Administrador 1: ID 6
+Administrador 2: ID 8
+Sesiones HTTP independientes.
+
+Se utilizo SELECT FOR UPDATE en una transaccion
+manual para provocar contencion controlada.
+
+Bloqueos observados en pg_stat_activity:
+PID 5884: Lock transactionid, bloqueado por 30160.
+PID 30840: Lock tuple, bloqueado por 5884.
+
+Tras liberar el bloqueo:
+Administrador 1 - APROBAR - HTTP 200
+Administrador 2 - RECHAZAR - HTTP 409
+
+Estado final: ACTIVA
+Ronda: 1
+Version: 1
+Version rechazada: 0
+Cantidad de revisiones: 1
+Cantidad de eventos: 1
+Revision registrada: 9
+Evento registrado: 7
+Administrador ganador: 6
+Decision persistida: APROBAR
+Evento persistido: APROBADA
+Fecha de inicio: 2026-11-29 02:24:35.206612-05
+Fecha de finalizacion: 2026-12-01 02:24:35.206612-05
+Resultado: OK
+
+5. PRUEBAS AUTOMATIZADAS
+Entorno: H2 en modo PostgreSQL.
+Pruebas ejecutadas: 64
+Fallos: 0
+Errores: 0
+Omitidas: 0
+BUILD SUCCESS
+
+Cobertura verificada:
+- Aprobacion y rechazo.
+- Validacion de causa de rechazo.
+- Conflictos de ronda y version.
+- Doble decision HTTP 409.
+- Seguridad HTTP 401 y 403.
+- Persistencia de auditoria.
+- Rollback ante fallo simulado de auditoria.
+- Moderacion concurrente.
+
+6. OBSERVACIONES Y LIMITACIONES
+Las subastas utilizadas en las pruebas manuales
+fueron preparadas mediante SQL en una base aislada.
+
+La subasta 3 fue aprobada antes de reiniciar el
+servidor con el codigo actualizado y no genero
+registros de auditoria. No se modifico ni se
+reconstruyo su historial retroactivamente.
+
+La prueba automatizada de rollback se realizo en H2.
+La concurrencia real se verifico en PostgreSQL.
+
+El cuerpo del error HTTP 409 no fue visible en
+la prueba manual secuencial.
+
+Este archivo consolida los resultados observados;
+no constituye una captura automatica de la consola.
+
+7. CONCLUSION
+Verificacion tecnica de T2-12 satisfactoria.
+Aprobacion, rechazo, reloj, auditoria y proteccion
+contra decisiones duplicadas comprobados.
+
+Pendiente: integracion final con origin/main,
+ejecucion final de pruebas y cierre en GitHub.
+
+8. ACTUALIZACION DE VERIFICACION AUTOMATIZADA
+
+Durante la revision previa al commit se corrigieron
+advertencias de analisis estatico y se recuperaron
+dos pruebas unitarias de visibilidad de subastas
+existentes en origin/main.
+
+Comando ejecutado: mvn test
+Entorno: H2 en modo PostgreSQL.
+
+Pruebas ejecutadas: 66
+Fallos: 0
+Errores: 0
+Omitidas: 0
+BUILD SUCCESS
+
+Distribucion de pruebas:
+- AuctionIntegrationTest: 26
+- AuthIntegrationTest: 7
+- AuthorizationIntegrationTest: 10
+- CatalogIntegrationTest: 8
+- CategoryIntegrationTest: 3
+- AuctionAccessPolicyTest: 6
+- CategoryServiceTest: 2
+- ImageTypeTest: 4
+
+Se conservan los resultados historicos de las
+64 pruebas anteriores y las verificaciones
+manuales realizadas en PostgreSQL.
+
+Pendiente: validacion posterior a la integracion
+formal con origin/main.

@@ -7,13 +7,13 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -22,13 +22,15 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  * T1-14: matriz de permisos del Sprint 1.
  *
  * <pre>
- * Público ........ POST /auth/register, POST /auth/login, GET /categories
+ * Público ........ POST /auth/register, POST /auth/login, GET /categories,
+ * ................. GET /auctions, GET /auctions/{id} (el detalle aplica reglas por estado)
  * USER ........... POST /auctions
  * ADMIN .......... /admin/**
  * USER o ADMIN ... el resto de /api/v1/** (logout, me, ...)
  * </pre>
  *
- * CSRF se desactiva porque la API es JSON/multipart con cookie SameSite=Lax y CORS restringido al frontend.
+ * CSRF se desactiva porque la API es JSON/multipart con cookie SameSite=Lax y
+ * CORS restringido al frontend.
  */
 @Configuration
 public class SecurityConfig {
@@ -45,15 +47,15 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
-                                            SecurityContextRepository securityContextRepository,
-                                            RestAuthenticationEntryPoint entryPoint,
-                                            RestAccessDeniedHandler accessDeniedHandler) throws Exception {
+            SecurityContextRepository securityContextRepository,
+            RestAuthenticationEntryPoint entryPoint,
+            RestAccessDeniedHandler accessDeniedHandler) throws Exception {
         http
-                .csrf(AbstractHttpConfigurer::disable)
+                .csrf(csrf -> csrf.disable())
                 .cors(Customizer.withDefaults())
-                .formLogin(AbstractHttpConfigurer::disable)
-                .httpBasic(AbstractHttpConfigurer::disable)
-                .logout(AbstractHttpConfigurer::disable)
+                .formLogin(form -> form.disable())
+                .httpBasic(basic -> basic.disable())
+                .logout(logout -> logout.disable())
                 .securityContext(sc -> sc.securityContextRepository(securityContextRepository))
                 .sessionManagement(sm -> sm
                         .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
@@ -65,6 +67,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/categories").permitAll()
                         .requestMatchers("/error").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auctions").permitAll()
+                        .requestMatchers(AntPathRequestMatcher.antMatcher(HttpMethod.GET, "/api/v1/auctions/{id:\\d+}"))
+                        .permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/auctions").hasRole("USER")
                         .requestMatchers("/api/v1/**").authenticated()
