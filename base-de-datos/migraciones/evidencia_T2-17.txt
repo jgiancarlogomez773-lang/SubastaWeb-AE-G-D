@@ -1,0 +1,29 @@
+BEGIN
+psql.exe : psql:../base-de-datos/migraciones/verificacion_T2-17.sql:304: NOTICE:  OK 1:
+solicitud pendiente creada
+En línea: 1 Carácter: 1
++ & "C:\Program Files\PostgreSQL\16\bin\psql.exe" -h localhost -p 5432  ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (psql:../base-de...endiente creada:String) [], Rem
+   oteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+psql:../base-de-datos/migraciones/verificacion_T2-17.sql:304: NOTICE:  OK 2: rechazo registrado
+psql:../base-de-datos/migraciones/verificacion_T2-17.sql:304: NOTICE:  OK 3: doble decision
+bloqueada en ronda 1
+psql:../base-de-datos/migraciones/verificacion_T2-17.sql:304: NOTICE:  OK 4: solicitud
+corregida y reenviada
+psql:../base-de-datos/migraciones/verificacion_T2-17.sql:304: NOTICE:  OK 5: version
+desactualizada no coincide
+psql:../base-de-datos/migraciones/verificacion_T2-17.sql:304: NOTICE:  OK 6: segunda ronda
+aprobada
+psql:../base-de-datos/migraciones/verificacion_T2-17.sql:304: NOTICE:  OK 7: doble decision
+bloqueada en ronda 2
+psql:../base-de-datos/migraciones/verificacion_T2-17.sql:304: NOTICE:  OK 8: historial de
+decisiones conservado
+psql:../base-de-datos/migraciones/verificacion_T2-17.sql:304: NOTICE:  OK 9: eventos y estado
+final correctos
+psql:../base-de-datos/migraciones/verificacion_T2-17.sql:304: NOTICE:  T2-17: 9 de 9 pruebas
+exitosas
+DO
+ROLLBACK

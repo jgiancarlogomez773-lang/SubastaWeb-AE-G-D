@@ -16,10 +16,14 @@ import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
-/** T1-13: manejo global de errores en Spring Web con el formato del contrato. */
+/**
+ * T1-13: manejo global de errores en Spring Web con el formato del contrato.
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -43,7 +47,8 @@ public class GlobalExceptionHandler {
                     return new FieldIssue(error.getObjectName(),
                             error.getDefaultMessage() == null ? "Valor inválido." : error.getDefaultMessage());
                 })
-                .sorted(Comparator.comparing(FieldIssue::field).thenComparing(FieldIssue::message))
+                .sorted(Comparator.comparing((FieldIssue issue) -> issue.field())
+                        .thenComparing(issue -> issue.message()))
                 .toList();
         return build(ErrorCode.VALIDATION_ERROR.status(), ErrorCode.VALIDATION_ERROR.name(),
                 "Los datos enviados no son válidos.", details, request);
@@ -55,6 +60,20 @@ public class GlobalExceptionHandler {
                 "El cuerpo de la solicitud no es válido.", List.of(), request);
     }
 
+    /**
+     * Un parámetro de consulta con tipo incorrecto es 422; un id de ruta que no es
+     * número es 404.
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ResponseEntity<ApiError> handleTypeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
+        if (ex.getParameter().hasParameterAnnotation(PathVariable.class)) {
+            return build(404, "NOT_FOUND", "El recurso solicitado no existe.", List.of(), request);
+        }
+        return build(ErrorCode.VALIDATION_ERROR.status(), ErrorCode.VALIDATION_ERROR.name(),
+                "Los parámetros de consulta no son válidos.",
+                List.of(new FieldIssue(ex.getName(), "El valor tiene un formato inválido.")), request);
+    }
+
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     ResponseEntity<ApiError> handleTooLarge(MaxUploadSizeExceededException ex, HttpServletRequest request) {
         return build(ErrorCode.INVALID_IMAGE.status(), ErrorCode.INVALID_IMAGE.name(),
@@ -62,7 +81,10 @@ public class GlobalExceptionHandler {
                 List.of(new FieldIssue("image", "La imagen supera el máximo de 3 MB.")), request);
     }
 
-    /** Errores propios de Spring MVC (404 ruta, 405, 415...) y cualquier fallo inesperado. */
+    /**
+     * Errores propios de Spring MVC (404 ruta, 405, 415...) y cualquier fallo
+     * inesperado.
+     */
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiError> handleOthers(Exception ex, HttpServletRequest request) {
         if (ex instanceof ErrorResponse errorResponse) {
@@ -78,7 +100,7 @@ public class GlobalExceptionHandler {
     }
 
     private static ResponseEntity<ApiError> build(int status, String code, String message,
-                                                  List<FieldIssue> details, HttpServletRequest request) {
+            List<FieldIssue> details, HttpServletRequest request) {
         return ResponseEntity.status(status)
                 .body(new ApiError(code, message, RequestIdFilter.currentId(request), details));
     }

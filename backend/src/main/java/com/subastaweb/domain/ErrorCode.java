@@ -7,7 +7,11 @@ public enum ErrorCode {
     FORBIDDEN(403),
     AUCTION_NOT_PUBLIC(404),
     EMAIL_ALREADY_REGISTERED(409),
+<<<<<<< HEAD
     AUCTION_CONFLICT(409),
+=======
+    MODERATION_CONFLICT(409),
+>>>>>>> origin/main
     VALIDATION_ERROR(422),
     INVALID_IMAGE(422),
     INTERNAL_ERROR(500);
