@@ -1,11 +1,27 @@
 <script setup>
-import { ref, onMounted } from 'vue'
-import { obtenerPendientesAdmin } from '../services/subastas'
+import { ref, computed, onMounted } from 'vue'
+import {
+  obtenerPendientesAdmin,
+  aprobarSolicitudAdmin,
+  rechazarSolicitudAdmin,
+} from '../services/subastas'
 
 const pendientes = ref([])
 const seleccionada = ref(null)
 const cargando = ref(true)
 const error = ref('')
+const avisoBandeja = ref('')
+const avisoConflicto = ref('')
+
+// Estado de acciones de moderación (T2-06)
+const confirmandoAprobacion = ref(false)
+const mostrandoRechazo = ref(false)
+const motivoRechazo = ref('')
+const errorMotivo = ref('')
+const errorAccion = ref('')
+const procesandoAccion = ref(false)
+
+const longitudMotivo = computed(() => motivoRechazo.value.trim().length)
 
 const moneda = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -23,12 +39,99 @@ function formatearFechaCorta(iso) {
   })
 }
 
+function resetearControlesDecision() {
+  confirmandoAprobacion.value = false
+  mostrandoRechazo.value = false
+  motivoRechazo.value = ''
+  errorMotivo.value = ''
+  errorAccion.value = ''
+}
+
 function abrirDetalle(item) {
+  avisoBandeja.value = ''
+  avisoConflicto.value = ''
+  resetearControlesDecision()
   seleccionada.value = item
 }
 
 function volverABandeja() {
+  resetearControlesDecision()
   seleccionada.value = null
+}
+
+function iniciarAprobacion() {
+  errorAccion.value = ''
+  mostrandoRechazo.value = false
+  confirmandoAprobacion.value = true
+}
+
+function iniciarRechazo() {
+  errorAccion.value = ''
+  errorMotivo.value = ''
+  confirmandoAprobacion.value = false
+  mostrandoRechazo.value = true
+}
+
+async function manejarConflicto409(titulo) {
+  avisoConflicto.value = `Otro administrador ya decidió la solicitud «${titulo}». La bandeja se actualizó.`
+  volverABandeja()
+  await cargarBandeja()
+}
+
+async function confirmarAprobacion() {
+  if (!seleccionada.value || procesandoAccion.value) return
+  const actual = seleccionada.value
+  errorAccion.value = ''
+  procesandoAccion.value = true
+
+  try {
+    await aprobarSolicitudAdmin(actual.id, actual.contentVersion)
+    pendientes.value = pendientes.value.filter((p) => p.id !== actual.id)
+    avisoBandeja.value = `La subasta «${actual.title}» fue aprobada y ya está activa en el catálogo.`
+    volverABandeja()
+  } catch (e) {
+    if (e.status === 409) {
+      await manejarConflicto409(actual.title)
+    } else if (e.status === 403) {
+      errorAccion.value = 'No tienes permiso para moderar solicitudes.'
+    } else if (e.status !== 401) {
+      errorAccion.value = e.message || 'No pudimos aprobar la subasta. Inténtalo de nuevo.'
+    }
+  } finally {
+    procesandoAccion.value = false
+  }
+}
+
+async function confirmarRechazo() {
+  if (!seleccionada.value || procesandoAccion.value) return
+  const actual = seleccionada.value
+  errorMotivo.value = ''
+  errorAccion.value = ''
+
+  if (longitudMotivo.value < 10 || longitudMotivo.value > 500) {
+    errorMotivo.value = 'El motivo debe tener entre 10 y 500 caracteres.'
+    return
+  }
+
+  procesandoAccion.value = true
+  try {
+    await rechazarSolicitudAdmin(actual.id, motivoRechazo.value, actual.contentVersion)
+    pendientes.value = pendientes.value.filter((p) => p.id !== actual.id)
+    avisoBandeja.value = `La solicitud «${actual.title}» fue rechazada y notificada al vendedor.`
+    volverABandeja()
+  } catch (e) {
+    if (e.status === 409) {
+      await manejarConflicto409(actual.title)
+    } else if (e.status === 422) {
+      errorMotivo.value = 'El motivo debe tener entre 10 y 500 caracteres.'
+    } else if (e.status === 403) {
+      errorAccion.value = 'No tienes permiso para moderar solicitudes.'
+    } else if (e.status !== 401) {
+      errorAccion.value = e.message || 'No pudimos rechazar la solicitud. Inténtalo de nuevo.'
+    }
+  } finally {
+    procesandoAccion.value = false
+  }
 }
 
 async function cargarBandeja() {
@@ -54,7 +157,7 @@ onMounted(cargarBandeja)
 
 <template>
   <section class="contenedor-admin">
-    <!-- Vista preliminar completa de una solicitud pendiente (Mockup "Revisar solicitud") -->
+    <!-- Vista preliminar completa con acciones Aprobar / Rechazar (T2-06) -->
     <template v-if="seleccionada">
       <button type="button" class="btn-volver" @click="volverABandeja">
         &lt; Volver a la bandeja
@@ -127,13 +230,96 @@ onMounted(cargarBandeja)
           </div>
         </dl>
 
-        <p class="nota-aprobacion">
-          Al aprobar, la subasta pasa a <strong>Activa</strong> y el reloj de {{ seleccionada.durationHours }} h empieza en ese momento.
-        </p>
+        <div class="zona-decision">
+          <p class="nota-aprobacion">
+            Al aprobar, la subasta pasa a <strong>Activa</strong> y el reloj de {{ seleccionada.durationHours }} h empieza en ese momento.
+          </p>
+
+          <p v-if="errorAccion" class="error-inline" role="alert">{{ errorAccion }}</p>
+
+          <!-- Panel de confirmación de aprobación -->
+          <div v-if="confirmandoAprobacion" class="panel-confirmacion panel-aprobar" role="region" aria-label="Confirmar aprobación">
+            <strong>¿Confirmas aprobar y publicar «{{ seleccionada.title }}»?</strong>
+            <p>La subasta será visible de inmediato en el catálogo público durante {{ seleccionada.durationHours }} horas.</p>
+            <div class="botones-panel">
+              <button
+                type="button"
+                class="btn-secundario"
+                :disabled="procesandoAccion"
+                @click="confirmandoAprobacion = false"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                class="btn-primario"
+                :disabled="procesandoAccion"
+                @click="confirmarAprobacion"
+              >
+                {{ procesandoAccion ? 'Aprobando…' : 'Confirmar aprobación' }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Panel de rechazo con motivo obligatorio (Mockup "Rechazar solicitud") -->
+          <form
+            v-else-if="mostrandoRechazo"
+            class="panel-confirmacion panel-rechazar"
+            novalidate
+            @submit.prevent="confirmarRechazo"
+          >
+            <h2>Rechazar solicitud</h2>
+            <p class="ayuda-panel">El vendedor verá este motivo y podrá corregir y reenviar.</p>
+
+            <label for="motivo-rechazo">Motivo del rechazo</label>
+            <textarea
+              id="motivo-rechazo"
+              v-model="motivoRechazo"
+              rows="4"
+              maxlength="500"
+              placeholder="Ej.: La foto no muestra el artículo completo. Sube una imagen más clara y vuelve a enviarla."
+              :aria-invalid="!!errorMotivo"
+            ></textarea>
+
+            <div class="pie-textarea">
+              <small v-if="errorMotivo" class="campo-error">{{ errorMotivo }}</small>
+              <small v-else class="texto-suave">Entre 10 y 500 caracteres.</small>
+              <small class="texto-suave">{{ longitudMotivo }}/500</small>
+            </div>
+
+            <div class="botones-panel">
+              <button
+                type="button"
+                class="btn-secundario"
+                :disabled="procesandoAccion"
+                @click="mostrandoRechazo = false"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                class="btn-peligro"
+                :disabled="procesandoAccion"
+              >
+                {{ procesandoAccion ? 'Rechazando…' : 'Confirmar rechazo' }}
+              </button>
+            </div>
+          </form>
+
+          <!-- Botones principales de decisión (Mockup) -->
+          <div v-else class="acciones-decision">
+            <button type="button" class="btn-rechazar-outline" @click="iniciarRechazo">
+              Rechazar
+            </button>
+            <button type="button" class="btn-primario" @click="iniciarAprobacion">
+              Aprobar subasta
+            </button>
+          </div>
+        </div>
       </div>
     </template>
 
-    <!-- Listado principal de la bandeja de revisión (Mockup "Bandeja de revisión") -->
+    <!-- Listado principal de la bandeja de revisión -->
     <template v-else>
       <header class="encabezado-bandeja">
         <div>
@@ -144,6 +330,13 @@ onMounted(cargarBandeja)
           Actualizar
         </button>
       </header>
+
+      <p v-if="avisoConflicto" class="aviso-conflicto" role="alert">
+        ⓘ {{ avisoConflicto }}
+      </p>
+      <p v-else-if="avisoBandeja" class="aviso-exito" role="status">
+        {{ avisoBandeja }}
+      </p>
 
       <div v-if="error" class="estado-caja error-caja" role="alert">
         <p>{{ error }}</p>
@@ -231,6 +424,25 @@ onMounted(cargarBandeja)
   gap: 1rem;
   flex-wrap: wrap;
   margin-bottom: 1.25rem;
+}
+
+.aviso-exito {
+  background: var(--menta);
+  color: var(--menta-texto);
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  margin-bottom: 1rem;
+  font-weight: 500;
+}
+
+.aviso-conflicto {
+  background: var(--ambar-fondo);
+  color: var(--ambar-texto);
+  border: 1px solid var(--ambar);
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  margin-bottom: 1rem;
+  font-weight: 500;
 }
 
 .tarjeta-tabla {
@@ -323,6 +535,7 @@ onMounted(cargarBandeja)
 
 .texto-suave {
   color: var(--suave);
+  font-size: 0.85rem;
   white-space: nowrap;
 }
 
@@ -353,7 +566,7 @@ onMounted(cargarBandeja)
   color: var(--suave);
 }
 
-/* Vista preliminar de solicitud */
+/* Vista preliminar y decisión */
 .btn-volver {
   border: 0;
   background: transparent;
@@ -443,13 +656,112 @@ onMounted(cargarBandeja)
   flex-wrap: wrap;
 }
 
-.nota-aprobacion {
+.zona-decision {
   grid-column: 1 / -1;
-  margin: 0.5rem 0 0;
   padding-top: 1rem;
   border-top: 1px solid var(--borde);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.nota-aprobacion {
+  margin: 0;
   font-size: 0.9rem;
   color: var(--suave);
+}
+
+.acciones-decision,
+.botones-panel {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.panel-confirmacion {
+  border-radius: 12px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.panel-aprobar {
+  background: var(--menta);
+  color: var(--menta-texto);
+  border: 1px solid var(--primario);
+}
+
+.panel-aprobar p {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.panel-rechazar {
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+}
+
+.panel-rechazar h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.ayuda-panel {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--suave);
+}
+
+.panel-rechazar label {
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--texto);
+}
+
+.panel-rechazar textarea {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--borde-campo);
+  border-radius: 10px;
+  font: inherit;
+  background: var(--superficie);
+  color: var(--texto);
+}
+
+.panel-rechazar textarea[aria-invalid='true'] {
+  border-color: var(--error-borde);
+}
+
+.pie-textarea {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.campo-error,
+.error-inline {
+  color: var(--error-texto);
+  font-size: 0.84rem;
+}
+
+.error-inline {
+  background: var(--error-fondo);
+  border: 1px solid var(--error-borde);
+  border-radius: 10px;
+  padding: 0.7rem 0.9rem;
+  margin: 0;
+}
+
+.btn-primario {
+  padding: 0.65rem 1.25rem;
+  border: 0;
+  border-radius: 10px;
+  background: var(--primario);
+  color: var(--primario-texto);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .btn-secundario {
@@ -461,6 +773,37 @@ onMounted(cargarBandeja)
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+
+.btn-rechazar-outline {
+  padding: 0.65rem 1.2rem;
+  border: 1px solid var(--error-borde);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--error-texto);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-rechazar-outline:hover {
+  background: var(--error-fondo);
+}
+
+.btn-peligro {
+  padding: 0.65rem 1.25rem;
+  border: 0;
+  border-radius: 10px;
+  background: var(--error-borde);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .estado-caja {

@@ -104,6 +104,7 @@ const PENDIENTES_ADMIN_MOCK = [
     reviewRound: 1,
     contentVersion: 1,
     createdAt: '2026-11-28T09:15:00Z',
+    simularConflicto409: true,
   },
   {
     id: 204,
@@ -216,6 +217,75 @@ async function pendientesAdminMock() {
   return PENDIENTES_ADMIN_MOCK.filter((s) => s.status === 'PENDIENTE_REVISION')
 }
 
+async function aprobarAdminMock(id) {
+  await pausa(350)
+  const idx = PENDIENTES_ADMIN_MOCK.findIndex((s) => s.id === Number(id))
+  if (idx === -1) {
+    throw new ErrorApi(404, { code: 'NOT_FOUND', message: 'La solicitud no existe.' })
+  }
+  const actual = PENDIENTES_ADMIN_MOCK[idx]
+  if (actual.simularConflicto409 || actual.status !== 'PENDIENTE_REVISION') {
+    actual.status = 'ACTIVA'
+    throw new ErrorApi(409, {
+      code: 'STALE_REVIEW',
+      message: `Otro administrador ya decidió la solicitud «${actual.title}». La bandeja se actualizó.`,
+    })
+  }
+
+  const ahora = new Date()
+  const fin = new Date(ahora.getTime() + Number(actual.durationHours || 24) * 3600 * 1000)
+  actual.status = 'ACTIVA'
+  actual.startsAt = ahora.toISOString()
+  actual.endsAt = fin.toISOString()
+
+  const idxUser = MIS_SUBASTAS_MOCK.findIndex((s) => s.id === Number(id))
+  if (idxUser !== -1) {
+    Object.assign(MIS_SUBASTAS_MOCK[idxUser], {
+      status: 'ACTIVA',
+      startsAt: actual.startsAt,
+      endsAt: actual.endsAt,
+    })
+  }
+  return { ...actual }
+}
+
+async function rechazarAdminMock(id, reason) {
+  await pausa(350)
+  const motivo = (reason || '').trim()
+  if (motivo.length < 10 || motivo.length > 500) {
+    throw new ErrorApi(422, {
+      code: 'VALIDATION_ERROR',
+      message: 'El motivo debe tener entre 10 y 500 caracteres.',
+      details: [{ field: 'reason', message: 'El motivo debe tener entre 10 y 500 caracteres.' }],
+    })
+  }
+
+  const idx = PENDIENTES_ADMIN_MOCK.findIndex((s) => s.id === Number(id))
+  if (idx === -1) {
+    throw new ErrorApi(404, { code: 'NOT_FOUND', message: 'La solicitud no existe.' })
+  }
+  const actual = PENDIENTES_ADMIN_MOCK[idx]
+  if (actual.simularConflicto409 || actual.status !== 'PENDIENTE_REVISION') {
+    actual.status = 'ACTIVA'
+    throw new ErrorApi(409, {
+      code: 'STALE_REVIEW',
+      message: `Otro administrador ya decidió la solicitud «${actual.title}». La bandeja se actualizó.`,
+    })
+  }
+
+  actual.status = 'RECHAZADA'
+  actual.rejectionReason = motivo
+
+  const idxUser = MIS_SUBASTAS_MOCK.findIndex((s) => s.id === Number(id))
+  if (idxUser !== -1) {
+    Object.assign(MIS_SUBASTAS_MOCK[idxUser], {
+      status: 'RECHAZADA',
+      rejectionReason: motivo,
+    })
+  }
+  return { ...actual }
+}
+
 // GET /categories (público) -> [{ id, name }]
 const categoriasReal = () => pedir('GET', '/categories')
 
@@ -241,8 +311,21 @@ async function editarYReenviarReal(id, datos) {
 // GET /admin/auctions/pending -> 200 [...] (requiere sesión ADMIN)
 const pendientesAdminReal = () => pedir('GET', '/admin/auctions/pending')
 
+// POST /admin/auctions/{id}/approve -> 200 (HU-08)
+const aprobarAdminReal = (id, contentVersion) =>
+  pedir('POST', `/admin/auctions/${id}/approve`, contentVersion ? { contentVersion } : {})
+
+// POST /admin/auctions/{id}/reject -> 200 (HU-08)
+const rechazarAdminReal = (id, reason, contentVersion) =>
+  pedir('POST', `/admin/auctions/${id}/reject`, {
+    reason: reason.trim(),
+    ...(contentVersion ? { contentVersion } : {}),
+  })
+
 export const obtenerCategorias = usarMock ? categoriasMock : categoriasReal
 export const enviarSolicitud = usarMock ? enviarMock : enviarReal
 export const obtenerMisSolicitudes = usarMock ? misSolicitudesMock : misSolicitudesReal
 export const editarYReenviarSolicitud = usarMock ? editarYReenviarMock : editarYReenviarReal
 export const obtenerPendientesAdmin = usarMock ? pendientesAdminMock : pendientesAdminReal
+export const aprobarSolicitudAdmin = usarMock ? aprobarAdminMock : aprobarAdminReal
+export const rechazarSolicitudAdmin = usarMock ? rechazarAdminMock : rechazarAdminReal
