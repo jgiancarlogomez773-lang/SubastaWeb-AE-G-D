@@ -1,4 +1,5 @@
 package com.subastaweb.application;
+import com.subastaweb.application.UpdateAuctionCommand;
 
 import com.subastaweb.domain.Auction;
 import com.subastaweb.domain.AuctionImage;
@@ -56,6 +57,8 @@ public class AuctionService {
         this.statusEvents = statusEvents;
     }
 
+<<<<<<< HEAD
+=======
     /**
      * HU-07: consulta las subastas pendientes para la bandeja de moderación ADMIN.
      */
@@ -74,6 +77,7 @@ public class AuctionService {
     /**
      * HU-08 / T2-12: procesa y registra la decisión de moderación.
      */
+>>>>>>> origin/main
     @Transactional
     public Auction reviewAuction(
             Long auctionId,
@@ -188,7 +192,7 @@ public class AuctionService {
                     "Sesión no válida.");
         }
         User seller = users.findById(sellerId)
-                .orElseThrow(() -> new DomainException(ErrorCode.AUTH_REQUIRED, "Sesión no válida."));
+                .orElseThrow(() -> new DomainException(ErrorCode.AUTH_REQUIRED, "Sesion no valida."));
 
         String title = cmd.title() == null ? "" : cmd.title().trim();
         String description = cmd.description() == null ? "" : cmd.description().trim();
@@ -198,8 +202,8 @@ public class AuctionService {
 
         Category category = categories.findByIdAndActiveTrue(cmd.categoryId())
                 .orElseThrow(() -> new DomainException(ErrorCode.VALIDATION_ERROR,
-                        "Los datos enviados no son válidos.",
-                        List.of(new FieldIssue("categoryId", "La categoría no existe o no está disponible."))));
+                        "Los datos enviados no son validos.",
+                        List.of(new FieldIssue("categoryId", "La categoria no existe o no esta disponible."))));
 
         String storedName = storage.store(cmd.image(), imageType.extension());
         deleteImageUnlessCommitted(storedName);
@@ -215,6 +219,23 @@ public class AuctionService {
         return auction;
     }
 
+<<<<<<< HEAD
+    @Transactional(readOnly = true)
+    public List<Auction> findMine(Long sellerId) {
+        if (sellerId == null || !users.existsById(sellerId)) {
+            throw new DomainException(ErrorCode.AUTH_REQUIRED, "Sesion no valida.");
+        }
+        return auctions.findBySeller_IdOrderByCreatedAtDesc(sellerId);
+    }
+
+    private void validateFields(String title, String description, int durationHours) {
+        List<FieldIssue> issues = new ArrayList<>();
+        if (title.length() < TITLE_MIN || title.length() > TITLE_MAX) {
+            issues.add(new FieldIssue("title", "El titulo debe tener entre 5 y 120 caracteres."));
+        }
+        if (description.length() < DESCRIPTION_MIN || description.length() > DESCRIPTION_MAX) {
+            issues.add(new FieldIssue("description", "La descripcion debe tener entre 20 y 2000 caracteres."));
+=======
     /** Valida las reglas de negocio antes de persistir la subasta. */
     private void validateFields(String title, String description, long price, int durationHours) {
         List<FieldIssue> issues = new ArrayList<>();
@@ -229,6 +250,7 @@ public class AuctionService {
                 || description.length() > AuctionRules.DESCRIPTION_MAX) {
             issues.add(new FieldIssue("description",
                     "La descripción debe tener entre 20 y 2000 caracteres."));
+>>>>>>> origin/main
         }
 
         if (price < AuctionRules.MIN_STARTING_PRICE
@@ -238,15 +260,23 @@ public class AuctionService {
         }
 
         if (!AuctionRules.isAllowedDuration(durationHours)) {
+<<<<<<< HEAD
+            issues.add(new FieldIssue("durationHours", "La duracion debe ser de 24, 48 o 72 horas."));
+=======
             issues.add(new FieldIssue("durationHours",
                     "La duración debe ser 24, 48 o 72 horas."));
+>>>>>>> origin/main
         }
 
         if (!issues.isEmpty()) {
+<<<<<<< HEAD
+            throw new DomainException(ErrorCode.VALIDATION_ERROR, "Los datos enviados no son validos.", issues);
+=======
             throw new DomainException(
                     ErrorCode.VALIDATION_ERROR,
                     "Los datos enviados no son válidos.",
                     issues);
+>>>>>>> origin/main
         }
     }
 
@@ -255,14 +285,14 @@ public class AuctionService {
             throw invalidImage("Debes adjuntar una imagen.");
         }
         if (image.length > AuctionRules.MAX_IMAGE_BYTES) {
-            throw invalidImage("La imagen supera el máximo de 3 MB.");
+            throw invalidImage("La imagen supera el maximo de 3 MB.");
         }
         return ImageType.detect(image)
                 .orElseThrow(() -> invalidImage("La imagen debe ser JPG, PNG o WebP."));
     }
 
     private static DomainException invalidImage(String message) {
-        return new DomainException(ErrorCode.INVALID_IMAGE, "La imagen no es válida.",
+        return new DomainException(ErrorCode.INVALID_IMAGE, "La imagen no es valida.",
                 List.of(new FieldIssue("image", message)));
     }
 
@@ -278,5 +308,74 @@ public class AuctionService {
                 }
             }
         });
+    }
+
+    @Transactional
+    public Auction patchRejected(Long actorId, Long auctionId, UpdateAuctionCommand cmd) {
+        if (actorId == null || !users.existsById(actorId)) {
+            throw new DomainException(ErrorCode.AUTH_REQUIRED, "Sesion no valida.");
+        }
+        Auction auction = auctions.findById(auctionId)
+                .orElseThrow(() -> new DomainException(ErrorCode.AUCTION_NOT_PUBLIC, "La subasta no existe."));
+
+        if (!auction.getSeller().getId().equals(actorId)) {
+            throw new DomainException(ErrorCode.FORBIDDEN, "No tienes permiso para editar esta subasta.");
+        }
+        if (auction.getStatus() != AuctionStatus.RECHAZADA) {
+            throw new DomainException(ErrorCode.AUCTION_CONFLICT,
+                    "Solo se pueden editar subastas en estado RECHAZADA.");
+        }
+
+        String nextTitle = cmd.title() != null ? cmd.title().trim() : auction.getTitle();
+        String nextDescription = cmd.description() != null ? cmd.description().trim() : auction.getDescription();
+        Long nextCategoryId = cmd.categoryId() != null ? cmd.categoryId() : auction.getCategory().getId();
+        long nextStartingPrice = cmd.startingPrice() != null ? cmd.startingPrice() : auction.getStartingPrice();
+        int nextDurationHours = cmd.durationHours() != null ? cmd.durationHours() : auction.getDurationHours();
+
+        validateFields(nextTitle, nextDescription, nextDurationHours);
+
+        Category nextCategory = categories.findByIdAndActiveTrue(nextCategoryId)
+                .orElseThrow(() -> new DomainException(ErrorCode.VALIDATION_ERROR,
+                        "Los datos enviados no son validos.",
+                        List.of(new FieldIssue("categoryId", "La categoria no existe o no esta disponible."))));
+
+        boolean changed = !nextTitle.equals(auction.getTitle())
+                || !nextDescription.equals(auction.getDescription())
+                || !nextCategory.getId().equals(auction.getCategory().getId())
+                || nextStartingPrice != auction.getStartingPrice()
+                || nextDurationHours != auction.getDurationHours();
+
+        if (changed) {
+            auction.applyRejectedEdit(nextTitle, nextDescription, nextCategory, nextStartingPrice, nextDurationHours);
+        }
+        return auctions.save(auction);
+    }
+
+    @Transactional
+    public Auction resubmit(Long actorId, Long auctionId, Integer expectedContentVersion) {
+        if (actorId == null || !users.existsById(actorId)) {
+            throw new DomainException(ErrorCode.AUTH_REQUIRED, "Sesion no valida.");
+        }
+        Auction auction = auctions.findById(auctionId)
+                .orElseThrow(() -> new DomainException(ErrorCode.AUCTION_NOT_PUBLIC, "La subasta no existe."));
+
+        if (!auction.getSeller().getId().equals(actorId)) {
+            throw new DomainException(ErrorCode.FORBIDDEN, "No tienes permiso para reenviar esta subasta.");
+        }
+        if (auction.getStatus() != AuctionStatus.RECHAZADA) {
+            throw new DomainException(ErrorCode.AUCTION_CONFLICT,
+                    "Solo se pueden reenviar subastas en estado RECHAZADA.");
+        }
+        if (expectedContentVersion != null && auction.getContentVersion() != expectedContentVersion) {
+            throw new DomainException(ErrorCode.AUCTION_CONFLICT,
+                    "La version de contenido esta desfasada.");
+        }
+        if (auction.getContentVersion() <= auction.getRejectedContentVersion()) {
+            throw new DomainException(ErrorCode.AUCTION_CONFLICT,
+                    "Debe realizar cambios antes de reenviar la subasta.");
+        }
+
+        auction.markResubmitted();
+        return auctions.save(auction);
     }
 }

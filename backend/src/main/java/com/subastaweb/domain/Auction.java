@@ -15,9 +15,14 @@ import java.time.Instant;
 import java.math.BigDecimal;
 
 /**
+<<<<<<< HEAD
+ * Subasta. Solo se mapean las columnas que usa el Sprint 1; el resto de columnas de la tabla
+ * (min_increment, review_round, fechas de aprobaciÃ³n, etc.) tienen valor por defecto en la base de datos.
+=======
  * Entidad de subasta basada en la migración V2 oficial.
  * Incluye los estados, fechas y versiones necesarias
  * para la moderación administrativa y el catálogo público.
+>>>>>>> origin/main
  */
 @Entity
 @Table(name = "auctions")
@@ -88,6 +93,35 @@ public class Auction {
         this.createdAt = Instant.now();
     }
 
+<<<<<<< HEAD
+    /**
+     * Constructor de compatibilidad: crea la subasta y su imagen a partir del nombre del archivo.
+     * Lo conserva para cÃ³digo y pruebas que ya lo usaban (el tamaÃ±o real se registra con addImage).
+     */
+    public Auction(User seller, Category category, String title, String description,
+                   long startingPrice, int durationHours, String imagePath, AuctionStatus status) {
+        this(seller, category, title, description, startingPrice, durationHours, status);
+        addImage(new AuctionImage(imagePath, guessMimeType(imagePath), 1));
+    }
+
+    public void addImage(AuctionImage image) {
+        image.attachTo(this);
+        images.add(image);
+    }
+
+    private static String guessMimeType(String name) {
+        String lower = name == null ? "" : name.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
+            return "image/jpeg";
+        }
+        if (lower.endsWith(".webp")) {
+            return "image/webp";
+        }
+        return "image/png";
+    }
+
+=======
+>>>>>>> origin/main
     public Long getId() {
         return id;
     }
@@ -170,4 +204,42 @@ public class Auction {
         return endsAt;
     }
 
+<<<<<<< HEAD
+    @Column(name = "review_round", nullable = false)
+    private int reviewRound = 1;
+
+    @Column(name = "content_version", nullable = false)
+    private int contentVersion = 1;
+
+    @Column(name = "rejected_content_version", nullable = false)
+    private int rejectedContentVersion = 0;
+
+    public int getReviewRound() {
+        return reviewRound;
+    }
+
+    public int getContentVersion() {
+        return contentVersion;
+    }
+
+    public int getRejectedContentVersion() {
+        return rejectedContentVersion;
+    }
+
+    public void applyRejectedEdit(String title, String description, Category category,
+                                  long startingPrice, int durationHours) {
+        this.title = title;
+        this.description = description;
+        this.category = category;
+        this.startingPrice = startingPrice;
+        this.durationHours = durationHours;
+        this.contentVersion += 1;
+    }
+
+    public void markResubmitted() {
+        this.status = AuctionStatus.PENDIENTE_REVISION;
+        this.reviewRound += 1;
+    }
+=======
+>>>>>>> origin/main
 }
