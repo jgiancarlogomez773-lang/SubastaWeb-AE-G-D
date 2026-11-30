@@ -12,7 +12,7 @@ const CATEGORIAS_MOCK = [
   { id: 5, name: 'Música' },
 ]
 
-// Lista simulada en memoria para el modo demo (incluye los 3 estados del Sprint 2)
+// Lista simulada en memoria para el modo demo (usuario USER)
 const MIS_SUBASTAS_MOCK = [
   {
     id: 101,
@@ -58,6 +58,70 @@ const MIS_SUBASTAS_MOCK = [
   },
 ]
 
+// Bandeja simulada exclusiva para ADMIN (aislada del catálogo público)
+const PENDIENTES_ADMIN_MOCK = [
+  {
+    id: 201,
+    title: 'Guitarra acústica',
+    description: 'Guitarra acústica de madera laminada en buen estado, incluye funda acolchada y juego de púas.',
+    categoryId: 5,
+    categoryName: 'Música',
+    sellerName: 'Laura G.',
+    sellerAlias: '@LauraG',
+    startingPrice: 200000,
+    durationHours: 72,
+    status: 'PENDIENTE_REVISION',
+    reviewRound: 2,
+    contentVersion: 2,
+    createdAt: '2026-11-29T11:30:00Z',
+  },
+  {
+    id: 202,
+    title: 'Cámara réflex',
+    description: 'Cámara réflex con dos lentes (18-55mm y 50mm), en buen estado. Incluye cargador original y estuche.',
+    categoryId: 3,
+    categoryName: 'Fotografía',
+    sellerName: 'Carlos M.',
+    sellerAlias: '@CarlosM',
+    startingPrice: 450000,
+    durationHours: 48,
+    status: 'PENDIENTE_REVISION',
+    reviewRound: 1,
+    contentVersion: 1,
+    createdAt: '2026-11-28T15:45:00Z',
+  },
+  {
+    id: 203,
+    title: 'Mesa de comedor',
+    description: 'Mesa de comedor en madera maciza para 4 puestos, sin rayones profundos, patas firmes.',
+    categoryId: 4,
+    categoryName: 'Hogar',
+    sellerName: 'Ana P.',
+    sellerAlias: '@AnaP',
+    startingPrice: 300000,
+    durationHours: 24,
+    status: 'PENDIENTE_REVISION',
+    reviewRound: 1,
+    contentVersion: 1,
+    createdAt: '2026-11-28T09:15:00Z',
+  },
+  {
+    id: 204,
+    title: 'Bicicleta de montaña',
+    description: 'Bicicleta rin 29 con frenos de disco hidráulicos y suspensión delantera bloqueable.',
+    categoryId: 2,
+    categoryName: 'Deportes',
+    sellerName: 'Diego R.',
+    sellerAlias: '@DiegoR',
+    startingPrice: 350000,
+    durationHours: 48,
+    status: 'PENDIENTE_REVISION',
+    reviewRound: 1,
+    contentVersion: 1,
+    createdAt: '2026-11-27T17:00:00Z',
+  },
+]
+
 const pausa = (ms = 400) => new Promise((r) => setTimeout(r, ms))
 
 async function categoriasMock() {
@@ -74,6 +138,7 @@ async function enviarMock({ title, description, categoryId, startingPrice, durat
     description: description.trim(),
     categoryId: Number(categoryId),
     categoryName: cat ? cat.name : 'General',
+    sellerName: 'Usuario Demo',
     startingPrice: Number(startingPrice),
     durationHours: Number(durationHours),
     status: 'PENDIENTE_REVISION',
@@ -82,6 +147,7 @@ async function enviarMock({ title, description, categoryId, startingPrice, durat
     createdAt: new Date().toISOString(),
   }
   MIS_SUBASTAS_MOCK.unshift(nueva)
+  PENDIENTES_ADMIN_MOCK.unshift({ ...nueva })
   return nueva
 }
 
@@ -141,7 +207,13 @@ async function editarYReenviarMock(id, datos) {
     createdAt: new Date().toISOString(),
   }
   MIS_SUBASTAS_MOCK[idx] = actualizada
+  PENDIENTES_ADMIN_MOCK.unshift({ ...actualizada, sellerName: 'Usuario Demo' })
   return actualizada
+}
+
+async function pendientesAdminMock() {
+  await pausa(250)
+  return PENDIENTES_ADMIN_MOCK.filter((s) => s.status === 'PENDIENTE_REVISION')
 }
 
 // GET /categories (público) -> [{ id, name }]
@@ -166,7 +238,11 @@ async function editarYReenviarReal(id, datos) {
   return pedir('POST', `/auctions/${id}/resubmit`)
 }
 
+// GET /admin/auctions/pending -> 200 [...] (requiere sesión ADMIN)
+const pendientesAdminReal = () => pedir('GET', '/admin/auctions/pending')
+
 export const obtenerCategorias = usarMock ? categoriasMock : categoriasReal
 export const enviarSolicitud = usarMock ? enviarMock : enviarReal
 export const obtenerMisSolicitudes = usarMock ? misSolicitudesMock : misSolicitudesReal
 export const editarYReenviarSolicitud = usarMock ? editarYReenviarMock : editarYReenviarReal
+export const obtenerPendientesAdmin = usarMock ? pendientesAdminMock : pendientesAdminReal

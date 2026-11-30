@@ -51,8 +51,7 @@ const rutas = [
   {
     path: '/admin',
     name: 'admin',
-    component: PantallaPendiente,
-    props: { titulo: 'Bandeja de revisión', tarea: 'Sprint 2' },
+    component: () => import('../views/BandejaAdminView.vue'),
     meta: { requiereSesion: true, rol: 'ADMIN' },
   },
   { path: '/403', name: 'prohibido', component: () => import('../views/ProhibidoView.vue') },
