@@ -12,8 +12,7 @@ const rutas = [
   {
     path: '/subastas/:id',
     name: 'detalle-subasta',
-    component: PantallaPendiente,
-    props: { titulo: 'Detalle de la subasta', tarea: 'Sprint 2' },
+    component: () => import('../views/DetalleSubastaView.vue'),
   },
   {
     path: '/subastas/:id/resultado',

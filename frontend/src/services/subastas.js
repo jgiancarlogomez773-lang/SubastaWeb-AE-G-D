@@ -123,6 +123,115 @@ const PENDIENTES_ADMIN_MOCK = [
   },
 ]
 
+// Catálogo público simulado (solo ACTIVA y FINALIZADA)
+const CATALOGO_PUBLICO_MOCK = [
+  {
+    id: 101,
+    title: 'Cámara analógica Canon AE-1 con lente 50mm',
+    description: 'Cámara en excelente estado funcional, incluye estuche original de cuero y correa.',
+    categoryId: 3,
+    categoryName: 'Fotografía',
+    sellerName: 'Usuario Demo',
+    startingPrice: 350000,
+    currentPrice: 385000,
+    bidsCount: 4,
+    durationHours: 48,
+    status: 'ACTIVA',
+    startsAt: '2026-11-28T10:00:00Z',
+    endsAt: new Date(Date.now() + 18 * 3600 * 1000).toISOString(),
+  },
+  {
+    id: 301,
+    title: 'Teclado mecánico inalámbrico Keychron K2',
+    description: 'Switches táctiles, retroiluminación blanca, batería de larga duración y cable USB-C trenzado.',
+    categoryId: 1,
+    categoryName: 'Accesorios',
+    sellerName: 'Mateo V.',
+    startingPrice: 220000,
+    currentPrice: 250000,
+    bidsCount: 3,
+    durationHours: 48,
+    status: 'ACTIVA',
+    startsAt: '2026-11-28T14:00:00Z',
+    endsAt: new Date(Date.now() + 29 * 3600 * 1000).toISOString(),
+  },
+  {
+    id: 302,
+    title: 'Sintetizador portátil Korg Volca Keys',
+    description: 'Sintetizador analógico polifónico de 3 voces con secuenciador loop, ideal para estudio casero.',
+    categoryId: 5,
+    categoryName: 'Música',
+    sellerName: 'Sofía L.',
+    startingPrice: 410000,
+    currentPrice: 410000,
+    bidsCount: 0,
+    durationHours: 72,
+    status: 'ACTIVA',
+    startsAt: '2026-11-29T08:00:00Z',
+    endsAt: new Date(Date.now() + 61 * 3600 * 1000).toISOString(),
+  },
+  {
+    id: 303,
+    title: 'Lámpara de escritorio articulada estilo industrial',
+    description: 'Estructura metálica negro mate con base pesada y bombillo cálido incluido.',
+    categoryId: 4,
+    categoryName: 'Hogar',
+    sellerName: 'Camila T.',
+    startingPrice: 85000,
+    currentPrice: 115000,
+    bidsCount: 5,
+    durationHours: 24,
+    status: 'ACTIVA',
+    startsAt: '2026-11-29T05:00:00Z',
+    endsAt: new Date(Date.now() + 7 * 3600 * 1000).toISOString(),
+  },
+  {
+    id: 304,
+    title: 'Raqueta de tenis Wilson Blade 98',
+    description: 'Grip talla 3, encordado recién cambiado, incluye funda térmica original.',
+    categoryId: 2,
+    categoryName: 'Deportes',
+    sellerName: 'Andrés H.',
+    startingPrice: 290000,
+    currentPrice: 360000,
+    bidsCount: 7,
+    durationHours: 48,
+    status: 'FINALIZADA',
+    startsAt: '2026-11-25T10:00:00Z',
+    endsAt: '2026-11-27T10:00:00Z',
+  },
+  {
+    id: 305,
+    title: 'Trípode profesional de aluminio Manfrotto',
+    description: 'Altura máxima 165 cm, rótula de 3 ejes y zapata rápida.',
+    categoryId: 3,
+    categoryName: 'Fotografía',
+    sellerName: 'Valeria N.',
+    startingPrice: 180000,
+    currentPrice: 215000,
+    bidsCount: 2,
+    durationHours: 24,
+    status: 'ACTIVA',
+    startsAt: '2026-11-29T12:00:00Z',
+    endsAt: new Date(Date.now() + 14 * 3600 * 1000).toISOString(),
+  },
+  {
+    id: 306,
+    title: 'Cafetera prensa francesa de acero inoxidable 1L',
+    description: 'Doble pared térmica, filtro de malla fina de repuesto.',
+    categoryId: 4,
+    categoryName: 'Hogar',
+    sellerName: 'Julián S.',
+    startingPrice: 75000,
+    currentPrice: 95000,
+    bidsCount: 4,
+    durationHours: 24,
+    status: 'FINALIZADA',
+    startsAt: '2026-11-26T09:00:00Z',
+    endsAt: '2026-11-27T09:00:00Z',
+  },
+]
+
 const pausa = (ms = 400) => new Promise((r) => setTimeout(r, ms))
 
 async function categoriasMock() {
@@ -238,6 +347,13 @@ async function aprobarAdminMock(id) {
   actual.startsAt = ahora.toISOString()
   actual.endsAt = fin.toISOString()
 
+  // Al aprobar, pasa al catálogo público como ACTIVA
+  CATALOGO_PUBLICO_MOCK.unshift({
+    ...actual,
+    currentPrice: actual.startingPrice,
+    bidsCount: 0,
+  })
+
   const idxUser = MIS_SUBASTAS_MOCK.findIndex((s) => s.id === Number(id))
   if (idxUser !== -1) {
     Object.assign(MIS_SUBASTAS_MOCK[idxUser], {
@@ -286,6 +402,35 @@ async function rechazarAdminMock(id, reason) {
   return { ...actual }
 }
 
+async function catalogoPublicoMock({ page = 1, size = 6, categoryId = '', status = '' } = {}) {
+  await pausa(250)
+  // Regla DoD: Visitante ve solo ACTIVA o FINALIZADA, nunca pendientes ni rechazadas
+  let visibles = CATALOGO_PUBLICO_MOCK.filter(
+    (s) => s.status === 'ACTIVA' || s.status === 'FINALIZADA'
+  )
+
+  if (categoryId) {
+    visibles = visibles.filter((s) => Number(s.categoryId) === Number(categoryId))
+  }
+  if (status === 'ACTIVA' || status === 'FINALIZADA') {
+    visibles = visibles.filter((s) => s.status === status)
+  }
+
+  const totalItems = visibles.length
+  const totalPages = Math.max(1, Math.ceil(totalItems / size))
+  const paginaSegura = Math.min(Math.max(1, Number(page) || 1), totalPages)
+  const inicio = (paginaSegura - 1) * size
+  const items = visibles.slice(inicio, inicio + size)
+
+  return {
+    items,
+    page: paginaSegura,
+    size,
+    totalItems,
+    totalPages,
+  }
+}
+
 // GET /categories (público) -> [{ id, name }]
 const categoriasReal = () => pedir('GET', '/categories')
 
@@ -321,6 +466,59 @@ const rechazarAdminReal = (id, reason, contentVersion) =>
     reason: reason.trim(),
     ...(contentVersion ? { contentVersion } : {}),
   })
+// GET /auctions?page=&size=&categoryId=&status= -> 200 (público, HU-09)
+async function catalogoPublicoReal({ page = 1, size = 6, categoryId = '', status = '' } = {}) {
+  const params = new URLSearchParams()
+  params.set('page', String(page))
+  params.set('size', String(size))
+  if (categoryId) params.set('categoryId', String(categoryId))
+  if (status === 'ACTIVA' || status === 'FINALIZADA') params.set('status', status)
+
+  const resp = await pedir('GET', `/auctions?${params.toString()}`)
+  const crudos = Array.isArray(resp) ? resp : resp?.items || resp?.content || []
+  // Filtro defensivo en frontend para garantizar el DoD: nunca mostrar PENDIENTE_REVISION ni RECHAZADA
+  const items = crudos.filter((s) => s.status === 'ACTIVA' || s.status === 'FINALIZADA')
+  return {
+    items,
+    page: Number(resp?.page || page),
+    size: Number(resp?.size || size),
+    totalItems: Number(resp?.totalItems ?? resp?.totalElements ?? items.length),
+    totalPages: Math.max(1, Number(resp?.totalPages || Math.ceil(items.length / size) || 1)),
+  }
+}
+
+function sanitizarDetallePublico(item) {
+  if (!item || (item.status !== 'ACTIVA' && item.status !== 'FINALIZADA')) {
+    throw new ErrorApi(404, {
+      code: 'NOT_FOUND',
+      message: 'La subasta no existe o aún no está disponible al público.',
+    })
+  }
+  // Regla DoD: nunca exponer el correo del vendedor en el detalle público
+  const { sellerEmail: _e1, email: _e2, ...limpio } = item
+  if (limpio.seller && typeof limpio.seller === 'object') {
+    const { email: _e3, ...vendedorLimpio } = limpio.seller
+    limpio.seller = vendedorLimpio
+  }
+  return limpio
+}
+
+async function detallePublicoMock(id) {
+  await pausa(250)
+  const numId = Number(id)
+  const encontrada =
+    CATALOGO_PUBLICO_MOCK.find((s) => s.id === numId) ||
+    MIS_SUBASTAS_MOCK.find((s) => s.id === numId) ||
+    PENDIENTES_ADMIN_MOCK.find((s) => s.id === numId)
+
+  return sanitizarDetallePublico(encontrada)
+}
+
+// GET /auctions/{id} -> 200 (público, solo ACTIVA o FINALIZADA)
+async function detallePublicoReal(id) {
+  const resp = await pedir('GET', `/auctions/${encodeURIComponent(id)}`)
+  return sanitizarDetallePublico(resp)
+}
 
 export const obtenerCategorias = usarMock ? categoriasMock : categoriasReal
 export const enviarSolicitud = usarMock ? enviarMock : enviarReal
@@ -329,3 +527,5 @@ export const editarYReenviarSolicitud = usarMock ? editarYReenviarMock : editarY
 export const obtenerPendientesAdmin = usarMock ? pendientesAdminMock : pendientesAdminReal
 export const aprobarSolicitudAdmin = usarMock ? aprobarAdminMock : aprobarAdminReal
 export const rechazarSolicitudAdmin = usarMock ? rechazarAdminMock : rechazarAdminReal
+export const obtenerCatalogoPublico = usarMock ? catalogoPublicoMock : catalogoPublicoReal
+export const obtenerDetallePublico = usarMock ? detallePublicoMock : detallePublicoReal
