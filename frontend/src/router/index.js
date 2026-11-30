@@ -31,9 +31,8 @@ const rutas = [
   {
     path: '/mis-subastas',
     name: 'mis-subastas',
-    component: PantallaPendiente,
-    props: { titulo: 'Mis subastas', tarea: 'Sprint 2' },
-    meta: { requiereSesion: true },
+    component: () => import('../views/MisSubastasView.vue'),
+    meta: { requiereSesion: true, rol: 'USER' },
   },
   {
     path: '/mis-ofertas',
