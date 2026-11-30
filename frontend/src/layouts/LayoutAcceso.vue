@@ -77,6 +77,13 @@
   border-radius: 10px;
   font-weight: 600;
 }
+.tarjeta :deep(.aviso),
+.tarjeta :deep(.exito) {
+  background: var(--menta);
+  color: var(--menta-texto);
+  border: 1px solid var(--primario);
+  border-radius: 10px;
+}
 
 .tarjeta :deep(.error) {
   background: var(--error-fondo);

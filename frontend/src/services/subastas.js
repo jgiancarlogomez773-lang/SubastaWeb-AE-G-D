@@ -1,6 +1,6 @@
 // Servicio de subastas. Con VITE_USAR_MOCK distinto de 'false' usa datos simulados;
 // con 'false' consume la API real en /api/v1.
-import { pedir } from './api'
+import { pedir, ErrorApi } from './api'
 import { usarMock } from './auth'
 import { construirFormulario } from './formularioSolicitud'
 
@@ -90,6 +90,60 @@ async function misSolicitudesMock() {
   return [...MIS_SUBASTAS_MOCK]
 }
 
+async function editarYReenviarMock(id, datos) {
+  await pausa(350)
+  const idx = MIS_SUBASTAS_MOCK.findIndex((s) => s.id === Number(id))
+  if (idx === -1) {
+    throw new ErrorApi(404, { code: 'NOT_FOUND', message: 'La solicitud no existe.' })
+  }
+  const actual = MIS_SUBASTAS_MOCK[idx]
+  if (actual.status !== 'RECHAZADA') {
+    throw new ErrorApi(409, { code: 'CONFLICT', message: 'Solo se pueden editar solicitudes rechazadas.' })
+  }
+  if ((actual.reviewRound || 1) >= 2) {
+    throw new ErrorApi(409, { code: 'MAX_ROUNDS', message: 'Ya alcanzaste el límite máximo de 2 rondas de revisión.' })
+  }
+
+  const tituloNuevo = datos.title.trim()
+  const descNueva = datos.description.trim()
+  const catNueva = Number(datos.categoryId)
+  const precioNuevo = Number(datos.startingPrice)
+  const duracionNueva = Number(datos.durationHours)
+
+  const sinCambios =
+    tituloNuevo === actual.title &&
+    descNueva === actual.description &&
+    catNueva === Number(actual.categoryId) &&
+    precioNuevo === Number(actual.startingPrice) &&
+    duracionNueva === Number(actual.durationHours) &&
+    !datos.image
+
+  if (sinCambios) {
+    throw new ErrorApi(409, {
+      code: 'NO_CHANGES',
+      message: 'Haz al menos un cambio antes de reenviar tu solicitud.',
+    })
+  }
+
+  const catObj = CATEGORIAS_MOCK.find((c) => c.id === catNueva)
+  const actualizada = {
+    ...actual,
+    title: tituloNuevo,
+    description: descNueva,
+    categoryId: catNueva,
+    categoryName: catObj ? catObj.name : actual.categoryName,
+    startingPrice: precioNuevo,
+    durationHours: duracionNueva,
+    status: 'PENDIENTE_REVISION',
+    rejectionReason: null,
+    reviewRound: (actual.reviewRound || 1) + 1,
+    contentVersion: (actual.contentVersion || 1) + 1,
+    createdAt: new Date().toISOString(),
+  }
+  MIS_SUBASTAS_MOCK[idx] = actualizada
+  return actualizada
+}
+
 // GET /categories (público) -> [{ id, name }]
 const categoriasReal = () => pedir('GET', '/categories')
 
@@ -99,6 +153,20 @@ const enviarReal = (datos) => pedir('POST', '/auctions', construirFormulario(dat
 // GET /auctions/mine -> 200 [...] (requiere sesión USER)
 const misSolicitudesReal = () => pedir('GET', '/auctions/mine')
 
+// PATCH /auctions/{id} + POST /auctions/{id}/resubmit (HU-06)
+async function editarYReenviarReal(id, datos) {
+  const payload = {
+    title: datos.title.trim(),
+    description: datos.description.trim(),
+    categoryId: Number(datos.categoryId),
+    startingPrice: Number(datos.startingPrice),
+    durationHours: Number(datos.durationHours),
+  }
+  await pedir('PATCH', `/auctions/${id}`, payload)
+  return pedir('POST', `/auctions/${id}/resubmit`)
+}
+
 export const obtenerCategorias = usarMock ? categoriasMock : categoriasReal
 export const enviarSolicitud = usarMock ? enviarMock : enviarReal
 export const obtenerMisSolicitudes = usarMock ? misSolicitudesMock : misSolicitudesReal
+export const editarYReenviarSolicitud = usarMock ? editarYReenviarMock : editarYReenviarReal

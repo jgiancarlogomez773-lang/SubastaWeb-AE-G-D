@@ -1,14 +1,34 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
-import { obtenerMisSolicitudes } from '../services/subastas'
+import { obtenerMisSolicitudes, obtenerCategorias, editarYReenviarSolicitud } from '../services/subastas'
+import { validarSolicitud, validarImagen, DURACIONES } from '../services/validacionSolicitud'
+import { erroresDeServidor } from '../services/validacion'
 
 const router = useRouter()
 
 const solicitudes = ref([])
+const categorias = ref([])
 const filtroEstado = ref('TODAS')
 const cargando = ref(true)
 const error = ref('')
+const avisoExito = ref('')
+
+// Estado para edición y reenvío de una solicitud RECHAZADA (T2-04)
+const editandoId = ref(null)
+const originalEditando = ref(null)
+const formEdicion = reactive({
+  title: '',
+  description: '',
+  categoryId: '',
+  startingPrice: '',
+  durationHours: 24,
+  image: null,
+})
+const erroresEdicion = ref({})
+const errorEdicionGeneral = ref('')
+const guardandoEdicion = ref(false)
+const vistaPreviaEdicion = ref('')
 
 const moneda = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -61,12 +81,115 @@ function formatearSoloDia(iso) {
   })
 }
 
-async function cargarSolicitudes() {
+function liberarVistaPrevia() {
+  if (vistaPreviaEdicion.value) URL.revokeObjectURL(vistaPreviaEdicion.value)
+  vistaPreviaEdicion.value = ''
+}
+onBeforeUnmount(liberarVistaPrevia)
+
+function iniciarEdicion(item) {
+  avisoExito.value = ''
+  errorEdicionGeneral.value = ''
+  erroresEdicion.value = {}
+  liberarVistaPrevia()
+
+  editandoId.value = item.id
+  originalEditando.value = {
+    title: item.title || '',
+    description: item.description || '',
+    categoryId: Number(item.categoryId || item.category?.id || ''),
+    startingPrice: Number(item.startingPrice || 0),
+    durationHours: Number(item.durationHours || 24),
+  }
+
+  Object.assign(formEdicion, {
+    ...originalEditando.value,
+    image: null,
+  })
+}
+
+function cancelarEdicion() {
+  editandoId.value = null
+  originalEditando.value = null
+  erroresEdicion.value = {}
+  errorEdicionGeneral.value = ''
+  liberarVistaPrevia()
+}
+
+function elegirImagenEdicion(evento) {
+  const archivo = evento.target.files?.[0] || null
+  liberarVistaPrevia()
+  const problema = archivo ? validarImagen(archivo) : ''
+  if (problema) {
+    formEdicion.image = null
+    erroresEdicion.value = { ...erroresEdicion.value, image: problema }
+    evento.target.value = ''
+    return
+  }
+  formEdicion.image = archivo
+  if (archivo) vistaPreviaEdicion.value = URL.createObjectURL(archivo)
+  const { image: _quitado, ...resto } = erroresEdicion.value
+  erroresEdicion.value = resto
+}
+
+function huboCambios() {
+  if (!originalEditando.value) return false
+  return (
+    formEdicion.title.trim() !== originalEditando.value.title.trim() ||
+    formEdicion.description.trim() !== originalEditando.value.description.trim() ||
+    Number(formEdicion.categoryId) !== Number(originalEditando.value.categoryId) ||
+    Number(formEdicion.startingPrice) !== Number(originalEditando.value.startingPrice) ||
+    Number(formEdicion.durationHours) !== Number(originalEditando.value.durationHours) ||
+    !!formEdicion.image
+  )
+}
+
+async function guardarYReenviar(id) {
+  if (guardandoEdicion.value) return
+  errorEdicionGeneral.value = ''
+  erroresEdicion.value = validarSolicitud(formEdicion, { imagenOpcional: true })
+  if (Object.keys(erroresEdicion.value).length) return
+
+  if (!huboCambios()) {
+    errorEdicionGeneral.value = 'Haz al menos un cambio antes de reenviar tu solicitud.'
+    return
+  }
+
+  guardandoEdicion.value = true
+  try {
+    const actualizada = await editarYReenviarSolicitud(id, { ...formEdicion })
+    const idx = solicitudes.value.findIndex((s) => s.id === id)
+    if (idx !== -1) {
+      solicitudes.value[idx] = { ...solicitudes.value[idx], ...actualizada }
+    }
+    avisoExito.value = `«${actualizada.title}» fue corregida y reenviada a revisión (Ronda ${actualizada.reviewRound || 2}).`
+    cancelarEdicion()
+  } catch (e) {
+    if (e.status === 422) {
+      erroresEdicion.value = erroresDeServidor(e.details)
+      if (!Object.keys(erroresEdicion.value).length) errorEdicionGeneral.value = e.message
+    } else if (e.status === 409) {
+      errorEdicionGeneral.value = e.message || 'Haz al menos un cambio antes de reenviar tu solicitud.'
+    } else if (e.status === 403) {
+      errorEdicionGeneral.value = 'No tienes permiso para editar esta solicitud.'
+    } else if (e.status !== 401) {
+      errorEdicionGeneral.value = 'No pudimos reenviar la solicitud. Inténtalo de nuevo.'
+    }
+  } finally {
+    guardandoEdicion.value = false
+  }
+}
+
+async function cargarDatos() {
   cargando.value = true
   error.value = ''
   try {
-    const respuesta = await obtenerMisSolicitudes()
-    solicitudes.value = Array.isArray(respuesta) ? respuesta : respuesta?.items || []
+    const [lista, cats] = await Promise.all([
+      obtenerMisSolicitudes(),
+      obtenerCategorias().catch(() => []),
+    ])
+    solicitudes.value = Array.isArray(lista) ? lista : lista?.items || []
+    categorias.value = Array.isArray(cats) ? cats : []
   } catch (e) {
     if (e.status === 403) {
       error.value = 'No tienes permiso para acceder a esta sección.'
@@ -78,7 +201,7 @@ async function cargarSolicitudes() {
   }
 }
 
-onMounted(cargarSolicitudes)
+onMounted(cargarDatos)
 </script>
 
 <template>
@@ -92,6 +215,8 @@ onMounted(cargarSolicitudes)
         Nueva subasta
       </button>
     </header>
+
+    <p v-if="avisoExito" class="exito" role="status">{{ avisoExito }}</p>
 
     <nav class="filtros" aria-label="Filtrar solicitudes por estado">
       <button
@@ -130,7 +255,7 @@ onMounted(cargarSolicitudes)
 
     <div v-if="error" class="estado-caja error-caja" role="alert">
       <p>{{ error }}</p>
-      <button type="button" class="btn-secundario" @click="cargarSolicitudes">Reintentar</button>
+      <button type="button" class="btn-secundario" @click="cargarDatos">Reintentar</button>
     </div>
 
     <div v-else-if="cargando" class="estado-caja" role="status">
@@ -152,7 +277,6 @@ onMounted(cargarSolicitudes)
     <ul v-else class="lista-solicitudes">
       <li v-for="item in solicitudesFiltradas" :key="item.id" class="tarjeta">
         <div class="tarjeta-cuerpo">
-          <!-- Miniatura de imagen del mockup -->
           <div class="miniatura" aria-hidden="true">
             <img v-if="item.imageUrl" :src="item.imageUrl" :alt="item.title" />
             <svg v-else width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -178,13 +302,13 @@ onMounted(cargarSolicitudes)
               <span>{{ item.durationHours }} h</span>
             </p>
 
-            <!-- Mensajes contextuales según estado (Mockup Sprint 2) -->
             <p v-if="item.status === 'ACTIVA'" class="detalle-estado">
               <span v-if="item.endsAt">Termina el {{ formatearFechaCorta(item.endsAt) }} · </span>
               <span class="nota-suave">Una subasta activa ya no se puede editar.</span>
             </p>
 
             <p v-else-if="item.status === 'PENDIENTE_REVISION'" class="detalle-estado nota-suave">
+              <span v-if="(item.reviewRound || 1) > 1">Ronda {{ item.reviewRound }} (reenviada) · </span>
               Enviada el {{ formatearSoloDia(item.createdAt) }} esperando revisión de un administrador.
             </p>
 
@@ -195,11 +319,116 @@ onMounted(cargarSolicitudes)
           </div>
         </div>
 
-        <!-- Bloque de motivo del rechazo (Mockup Sprint 2) -->
-        <div v-if="item.status === 'RECHAZADA'" class="motivo-rechazo" role="note">
-          <strong>Motivo del rechazo</strong>
-          <p>{{ item.rejectionReason || item.reason || 'El administrador rechazó la solicitud sin especificar detalles adicionales.' }}</p>
-        </div>
+        <!-- Bloque de rechazo + botón Editar y reenviar (T2-04) -->
+        <template v-if="item.status === 'RECHAZADA'">
+          <div class="motivo-rechazo" role="note">
+            <strong>Motivo del rechazo</strong>
+            <p>{{ item.rejectionReason || item.reason || 'El administrador rechazó la solicitud sin especificar detalles adicionales.' }}</p>
+          </div>
+
+          <div v-if="editandoId !== item.id && (item.reviewRound || 1) < 2" class="acciones-tarjeta">
+            <button type="button" class="btn-primario" @click="iniciarEdicion(item)">
+              Editar y reenviar
+            </button>
+          </div>
+
+          <!-- Formulario inline para editar y reenviar (T2-04) -->
+          <form
+            v-if="editandoId === item.id"
+            class="form-edicion"
+            novalidate
+            @submit.prevent="guardarYReenviar(item.id)"
+          >
+            <h3>Corregir y reenviar solicitud</h3>
+
+            <p v-if="errorEdicionGeneral || Object.keys(erroresEdicion).length" class="error-inline" role="alert">
+              {{ errorEdicionGeneral || 'Revisa los campos marcados e inténtalo de nuevo.' }}
+            </p>
+
+            <label :for="`edit-title-${item.id}`">Título del artículo</label>
+            <input
+              :id="`edit-title-${item.id}`"
+              v-model="formEdicion.title"
+              type="text"
+              maxlength="120"
+              :aria-invalid="!!erroresEdicion.title"
+            />
+            <small v-if="erroresEdicion.title" class="campo-error">{{ erroresEdicion.title }}</small>
+
+            <label :for="`edit-cat-${item.id}`">Categoría</label>
+            <select
+              :id="`edit-cat-${item.id}`"
+              v-model="formEdicion.categoryId"
+              :aria-invalid="!!erroresEdicion.categoryId"
+            >
+              <option value="" disabled>Selecciona una categoría</option>
+              <option v-for="c in categorias" :key="c.id" :value="c.id">{{ c.name }}</option>
+            </select>
+            <small v-if="erroresEdicion.categoryId" class="campo-error">{{ erroresEdicion.categoryId }}</small>
+
+            <label :for="`edit-desc-${item.id}`">Descripción</label>
+            <textarea
+              :id="`edit-desc-${item.id}`"
+              v-model="formEdicion.description"
+              rows="4"
+              maxlength="2000"
+              :aria-invalid="!!erroresEdicion.description"
+            ></textarea>
+            <small v-if="erroresEdicion.description" class="campo-error">{{ erroresEdicion.description }}</small>
+            <small v-else class="nota-suave">{{ formEdicion.description.trim().length }}/2000 (mínimo 20)</small>
+
+            <div class="fila-edicion">
+              <div class="col-edicion">
+                <label :for="`edit-price-${item.id}`">Precio inicial (COP)</label>
+                <input
+                  :id="`edit-price-${item.id}`"
+                  v-model="formEdicion.startingPrice"
+                  type="number"
+                  inputmode="numeric"
+                  min="1000"
+                  step="1"
+                  :aria-invalid="!!erroresEdicion.startingPrice"
+                />
+                <small v-if="erroresEdicion.startingPrice" class="campo-error">{{ erroresEdicion.startingPrice }}</small>
+              </div>
+
+              <div class="col-edicion">
+                <span class="etiqueta-grupo">Duración</span>
+                <div class="opciones-duracion">
+                  <button
+                    v-for="h in DURACIONES"
+                    :key="h"
+                    type="button"
+                    class="opcion-hora"
+                    :class="{ seleccionada: Number(formEdicion.durationHours) === h }"
+                    @click="formEdicion.durationHours = h"
+                  >
+                    {{ h }} h
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <label :for="`edit-img-${item.id}`">Nueva imagen (opcional, JPG/PNG/WebP máx. 3 MB)</label>
+            <input
+              :id="`edit-img-${item.id}`"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              @change="elegirImagenEdicion"
+            />
+            <small v-if="erroresEdicion.image" class="campo-error">{{ erroresEdicion.image }}</small>
+            <img v-if="vistaPreviaEdicion" :src="vistaPreviaEdicion" alt="Vista previa de nueva imagen" class="previa" />
+
+            <div class="acciones-tarjeta">
+              <button type="button" class="btn-secundario" :disabled="guardandoEdicion" @click="cancelarEdicion">
+                Cancelar
+              </button>
+              <button type="submit" class="btn-primario" :disabled="guardandoEdicion">
+                {{ guardandoEdicion ? 'Reenviando…' : 'Guardar y reenviar' }}
+              </button>
+            </div>
+          </form>
+        </template>
       </li>
     </ul>
   </section>
@@ -217,6 +446,15 @@ onMounted(cargarSolicitudes)
   gap: 1rem;
   flex-wrap: wrap;
   margin-bottom: 1.25rem;
+}
+
+.exito {
+  background: var(--menta);
+  color: var(--menta-texto);
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  margin-bottom: 1rem;
+  font-weight: 500;
 }
 
 .filtros {
@@ -358,6 +596,7 @@ onMounted(cargarSolicitudes)
 
 .nota-suave {
   color: var(--suave);
+  font-size: 0.85rem;
 }
 
 .motivo-rechazo {
@@ -371,6 +610,104 @@ onMounted(cargarSolicitudes)
 
 .motivo-rechazo p {
   margin: 0.25rem 0 0;
+}
+
+.acciones-tarjeta {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.form-edicion {
+  border-top: 1px solid var(--borde);
+  padding-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.form-edicion h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+  color: var(--texto);
+}
+
+.form-edicion label,
+.etiqueta-grupo {
+  font-weight: 600;
+  margin-top: 0.45rem;
+  font-size: 0.875rem;
+  color: var(--texto);
+}
+
+.form-edicion input,
+.form-edicion select,
+.form-edicion textarea {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--borde-campo);
+  border-radius: 10px;
+  font: inherit;
+  background: var(--superficie);
+  color: var(--texto);
+}
+
+.fila-edicion {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.col-edicion {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.opciones-duracion {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.opcion-hora {
+  flex: 1;
+  padding: 0.55rem 0.6rem;
+  border: 1px solid var(--borde-campo);
+  border-radius: 10px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.opcion-hora.seleccionada {
+  background: var(--menta);
+  border-color: var(--primario);
+  color: var(--menta-texto);
+  font-weight: 600;
+}
+
+.previa {
+  max-width: 200px;
+  border-radius: 10px;
+  border: 1px solid var(--borde);
+}
+
+.error-inline {
+  background: var(--error-fondo);
+  border: 1px solid var(--error-borde);
+  color: var(--error-texto);
+  border-radius: 10px;
+  padding: 0.7rem 0.9rem;
+  font-size: 0.9rem;
+}
+
+.campo-error {
+  color: var(--error-texto);
+  font-size: 0.82rem;
 }
 
 .btn-primario {
@@ -393,6 +730,12 @@ onMounted(cargarSolicitudes)
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+
+.btn-primario:disabled,
+.btn-secundario:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .estado-caja {
