@@ -1,8 +1,8 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { obtenerDetallePublico } from '../services/subastas'
-import { sesion } from '../stores/sesion'
+import FormularioPuja from '../components/FormularioPuja.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -17,6 +17,15 @@ const moneda = new Intl.NumberFormat('es-CO', {
   currency: 'COP',
   maximumFractionDigits: 0,
 })
+
+const tiempoVencido = computed(() => {
+  if (!subasta.value) return false
+  if (subasta.value.status === 'FINALIZADA') return true
+  if (!subasta.value.endsAt) return false
+  return new Date(subasta.value.endsAt).getTime() <= Date.now()
+})
+
+const estadoVisible = computed(() => (tiempoVencido.value ? 'FINALIZADA' : subasta.value?.status))
 
 function formatearFechaHora(iso) {
   if (!iso) return 'No disponible'
@@ -33,7 +42,7 @@ function formatearFechaHora(iso) {
 
 function tiempoRestante(item) {
   if (!item) return ''
-  if (item.status === 'FINALIZADA') return 'Subasta finalizada'
+  if (estadoVisible.value === 'FINALIZADA') return 'Subasta finalizada'
   if (!item.endsAt) return `Duración ${item.durationHours || 24} h`
   const diffMs = new Date(item.endsAt).getTime() - Date.now()
   if (Number.isNaN(diffMs)) return ''
@@ -48,6 +57,25 @@ function tiempoRestante(item) {
     return `${dias} d ${horasResto} h ${minutos} min`
   }
   return `${horas} h ${minutos} min`
+}
+
+function manejarPujaRegistrada(resultado) {
+  if (!subasta.value || !resultado) return
+  subasta.value = {
+    ...subasta.value,
+    currentPrice: resultado.currentPrice ?? resultado.amount,
+    bidsCount: resultado.bidsCount ?? Number(subasta.value.bidsCount || 0) + 1,
+  }
+}
+
+function manejarConflictoActualizado(datos) {
+  if (!subasta.value || !datos) return
+  if (datos.currentPrice != null) {
+    subasta.value = {
+      ...subasta.value,
+      currentPrice: Number(datos.currentPrice),
+    }
+  }
 }
 
 async function cargarDetalle(id) {
@@ -146,9 +174,9 @@ watch(
           </span>
           <span
             class="insignia-estado"
-            :class="subasta.status === 'ACTIVA' ? 'estado-activa' : 'estado-finalizada'"
+            :class="estadoVisible === 'ACTIVA' ? 'estado-activa' : 'estado-finalizada'"
           >
-            {{ subasta.status === 'ACTIVA' ? 'Activa' : 'Finalizada' }}
+            {{ estadoVisible === 'ACTIVA' ? 'Activa' : 'Finalizada' }}
           </span>
         </div>
 
@@ -162,7 +190,7 @@ watch(
           <div class="fila-precios">
             <div>
               <span class="etiqueta-dato">
-                {{ Number(subasta.bidsCount || 0) > 0 ? 'Puja actual' : 'Precio inicial' }}
+                {{ Number(subasta.bidsCount || 0) > 0 ? 'Oferta líder' : 'Precio inicial' }}
               </span>
               <strong class="monto-principal">
                 {{ moneda.format(Number(subasta.currentPrice ?? subasta.startingPrice ?? 0)) }} COP
@@ -176,32 +204,25 @@ watch(
           </div>
 
           <p class="resumen-pujas">
-            Precio base: {{ moneda.format(Number(subasta.startingPrice || 0)) }} COP ·
+            Precio inicial: {{ moneda.format(Number(subasta.startingPrice || 0)) }} COP ·
             {{ Number(subasta.bidsCount || 0) }} {{ Number(subasta.bidsCount || 0) === 1 ? 'puja registrada' : 'pujas registradas' }}
           </p>
 
-          <div v-if="subasta.status === 'FINALIZADA'" class="caja-finalizada">
-            <p>Esta subasta ya cerró.</p>
+          <FormularioPuja
+            :subasta="subasta"
+            :tiempo-vencido="tiempoVencido"
+            @puja-registrada="manejarPujaRegistrada"
+            @conflicto-actualizado="manejarConflictoActualizado"
+          />
+
+          <div v-if="estadoVisible === 'FINALIZADA'" class="caja-finalizada">
             <button
               type="button"
-              class="btn-primario"
+              class="btn-secundario"
               @click="router.push({ name: 'resultado-subasta', params: { id: subasta.id } })"
             >
               Ver resultado de la subasta
             </button>
-          </div>
-
-          <div v-else class="caja-activa-info">
-            <p v-if="!sesion.usuario" class="nota-puja">
-              ¿Quieres participar?
-              <router-link :to="{ name: 'login', query: { redirect: route.fullPath } }">
-                Inicia sesión
-              </router-link>
-              para pujar cuando se habilite el módulo de ofertas (Sprint 3).
-            </p>
-            <p v-else class="nota-puja">
-              Subasta abierta. El formulario de pujas en tiempo real se habilitará en el Sprint 3.
-            </p>
           </div>
         </div>
 
@@ -392,36 +413,10 @@ watch(
 }
 
 .caja-finalizada {
-  padding-top: 0.75rem;
+  padding-top: 0.65rem;
   border-top: 1px solid var(--borde);
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.caja-finalizada p {
-  margin: 0;
-  font-weight: 600;
-}
-
-.caja-activa-info {
-  padding: 0.8rem 0.95rem;
-  border-radius: 10px;
-  background: var(--menta);
-  color: var(--menta-texto);
-}
-
-.nota-puja {
-  margin: 0;
-  font-size: 0.9rem;
-}
-
-.nota-puja a {
-  color: inherit;
-  font-weight: 700;
-  text-decoration: underline;
+  justify-content: flex-end;
 }
 
 .bloque-descripcion {
