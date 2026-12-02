@@ -2,7 +2,12 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { sesion } from '../stores/sesion'
-import { calcularMinimoPuja, esSubastaPropia, registrarPuja } from '../services/pujas'
+import {
+  calcularMinimoPuja,
+  esSubastaPropia,
+  registrarPuja,
+  releerLiderSubasta,
+} from '../services/pujas'
 
 const props = defineProps({
   subasta: {
@@ -15,16 +20,14 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['puja-registrada', 'conflicto-actualizado'])
+const emit = defineEmits(['puja-registrada', 'lider-actualizado'])
 
 const route = useRoute()
 
 const montoInput = ref('')
 const enviando = ref(false)
 const errorValidacion = ref('')
-const errorServidor = ref('')
-const tipoErrorServidor = ref('') // '422' | '409' | 'propia' | 'cerrada' | 'red' | ''
-const mensajeExito = ref('')
+const alertaServidor = ref(null)
 
 const moneda = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -56,11 +59,13 @@ const formularioBloqueado = computed(
   () => enviando.value || estaFinalizada.value || esPropia.value || !tieneSesion.value
 )
 
-function establecerMonto(valor) {
+function limpiarMensajes() {
   errorValidacion.value = ''
-  errorServidor.value = ''
-  tipoErrorServidor.value = ''
-  mensajeExito.value = ''
+  alertaServidor.value = null
+}
+
+function establecerMonto(valor) {
+  limpiarMensajes()
   montoInput.value = String(Math.max(0, Math.round(Number(valor) || 0)))
 }
 
@@ -69,23 +74,31 @@ function aplicarMinimo() {
 }
 
 function sumarIncremento(extra) {
-  const baseActual = Number(montoInput.value)
+  const baseActual = parsearMontoEntrada(montoInput.value)
   const base = Number.isFinite(baseActual) && baseActual >= montoMinimo.value ? baseActual : montoMinimo.value
   establecerMonto(base + extra)
 }
 
 watch(
-  () => [props.subasta?.id, montoMinimo.value],
+  () => props.subasta?.id,
   () => {
-    if (!montoInput.value || Number(montoInput.value) < montoMinimo.value) {
-      montoInput.value = String(montoMinimo.value)
-    }
+    limpiarMensajes()
+    montoInput.value = String(montoMinimo.value)
   },
   { immediate: true }
 )
 
+function parsearMontoEntrada(crudo) {
+  if (typeof crudo === 'number') return crudo
+  const texto = String(crudo ?? '').trim()
+  if (!texto) return NaN
+  const soloDigitos = texto.replace(/[.\s]/g, '')
+  if (!/^\d+$/.test(soloDigitos)) return NaN
+  return Number(soloDigitos)
+}
+
 function validarMontoLocal(valorNumero) {
-  if (montoInput.value === '' || !Number.isFinite(valorNumero) || valorNumero <= 0) {
+  if (!Number.isFinite(valorNumero) || valorNumero <= 0) {
     return 'Ingresa un monto válido en pesos colombianos (COP).'
   }
   if (!Number.isInteger(valorNumero)) {
@@ -98,14 +111,14 @@ function validarMontoLocal(valorNumero) {
 }
 
 async function manejarEnvio() {
-  errorValidacion.value = ''
-  errorServidor.value = ''
-  tipoErrorServidor.value = ''
-  mensajeExito.value = ''
+  if (enviando.value) return
+  limpiarMensajes()
 
   if (estaFinalizada.value) {
-    tipoErrorServidor.value = 'cerrada'
-    errorServidor.value = 'Esta subasta ya terminó; no se aceptan más ofertas.'
+    alertaServidor.value = {
+      tipo: 'cerrada',
+      texto: 'Esta subasta ya terminó; no se aceptan más ofertas.',
+    }
     return
   }
 
@@ -115,12 +128,14 @@ async function manejarEnvio() {
   }
 
   if (esPropia.value) {
-    tipoErrorServidor.value = 'propia'
-    errorServidor.value = 'No puedes ofertar en tu propia subasta.'
+    alertaServidor.value = {
+      tipo: 'propia',
+      texto: 'No puedes ofertar en tu propia subasta.',
+    }
     return
   }
 
-  const valorNumero = Number(String(montoInput.value).replace(/[^\d]/g, ''))
+  const valorNumero = parsearMontoEntrada(montoInput.value)
   const msgLocal = validarMontoLocal(valorNumero)
   if (msgLocal) {
     errorValidacion.value = msgLocal
@@ -129,47 +144,63 @@ async function manejarEnvio() {
 
   enviando.value = true
   try {
-    // La validación local no sustituye la validación del backend
-    const resultado = await registrarPuja(props.subasta.id, {
+    const estadoActualizado = await registrarPuja(props.subasta.id, {
       amount: valorNumero,
       subasta: props.subasta,
     })
-    mensajeExito.value = `Oferta registrada por ${moneda.format(valorNumero)} COP.`
-    emit('puja-registrada', resultado)
-    const nuevoMin = resultado?.minimumBid || valorNumero + Number(props.subasta?.minIncrement || 1000)
-    montoInput.value = String(nuevoMin)
+
+    alertaServidor.value = {
+      tipo: 'exito',
+      texto: `Oferta registrada por ${moneda.format(valorNumero)} COP.`,
+    }
+    emit('puja-registrada', estadoActualizado)
+
+    const siguienteMin =
+      estadoActualizado?.minimumBid || valorNumero + Number(props.subasta?.minIncrement || 1000)
+    montoInput.value = String(siguienteMin)
   } catch (e) {
     if (e.status === 422) {
-      tipoErrorServidor.value = '422'
-      errorServidor.value =
-        e.data?.message || `Tu oferta debe ser de al menos ${moneda.format(montoMinimo.value)} COP.`
+      alertaServidor.value = {
+        tipo: '422',
+        texto: e.data?.message || `Tu oferta debe ser de al menos ${moneda.format(montoMinimo.value)} COP.`,
+      }
       if (e.data?.minimumBid) {
         montoInput.value = String(e.data.minimumBid)
       }
     } else if (e.status === 409) {
-      if (e.data?.code === 'AUCTION_CLOSED') {
-        tipoErrorServidor.value = 'cerrada'
-        errorServidor.value = 'Esta subasta ya terminó; no se aceptan más ofertas.'
+      const estadoLider = await releerLiderSubasta(props.subasta.id, props.subasta).catch(() => null)
+      if (estadoLider) {
+        emit('lider-actualizado', estadoLider)
+      }
+
+      if (e.data?.code === 'AUCTION_CLOSED' || estadoLider?.status === 'FINALIZADA') {
+        alertaServidor.value = {
+          tipo: 'cerrada',
+          texto: 'Esta subasta ya terminó; no se aceptan más ofertas.',
+        }
       } else {
-        tipoErrorServidor.value = '409'
-        const nuevoMin = Number(e.data?.minimumBid || 0)
-        errorServidor.value =
-          e.data?.message ||
-          (nuevoMin > 0
-            ? `Alguien ofertó antes que tú. El mínimo ahora es ${moneda.format(nuevoMin)} COP.`
-            : 'Alguien ofertó antes que tú. El monto mínimo se actualizó.')
+        const nuevoMin = Number(estadoLider?.minimumBid || e.data?.minimumBid || 0)
+        alertaServidor.value = {
+          tipo: '409',
+          texto:
+            nuevoMin > 0
+              ? `Alguien ofertó antes que tú. El mínimo ahora es ${moneda.format(nuevoMin)} COP.`
+              : e.data?.message || 'Alguien ofertó antes que tú. El monto mínimo se actualizó.',
+        }
         if (nuevoMin > 0) {
           montoInput.value = String(nuevoMin)
         }
-        emit('conflicto-actualizado', e.data)
       }
     } else if (e.status === 403 || e.data?.code === 'OWN_AUCTION') {
-      tipoErrorServidor.value = 'propia'
-      errorServidor.value = 'No puedes ofertar en tu propia subasta.'
+      alertaServidor.value = {
+        tipo: 'propia',
+        texto: 'No puedes ofertar en tu propia subasta.',
+      }
     } else {
-      tipoErrorServidor.value = 'red'
-      errorServidor.value =
-        'No pudimos enviar tu oferta. Revisa tu conexión e inténtalo de nuevo. Tu oferta no se registró.'
+      alertaServidor.value = {
+        tipo: 'red',
+        texto: 'No pudimos enviar tu oferta. Revisa tu conexión e inténtalo de nuevo. Tu oferta no se registró.',
+      }
     }
   } finally {
     enviando.value = false
@@ -198,12 +229,13 @@ async function manejarEnvio() {
       <strong>No puedes ofertar en tu propia subasta.</strong>
     </div>
 
-    <div v-if="errorServidor && !esPropia && !estaFinalizada" class="alerta-estado alerta-error" role="alert">
-      <strong>{{ errorServidor }}</strong>
-    </div>
-
-    <div v-if="mensajeExito" class="alerta-estado alerta-exito" role="status">
-      <strong>{{ mensajeExito }}</strong>
+    <div
+      v-else-if="alertaServidor"
+      class="alerta-estado"
+      :class="alertaServidor.tipo === 'exito' ? 'alerta-exito' : 'alerta-error'"
+      :role="alertaServidor.tipo === 'exito' ? 'status' : 'alert'"
+    >
+      <strong>{{ alertaServidor.texto }}</strong>
     </div>
 
     <form class="form-puja" @submit.prevent="manejarEnvio" novalidate>
@@ -214,12 +246,10 @@ async function manejarEnvio() {
         <input
           id="input-oferta-cop"
           v-model="montoInput"
-          type="number"
+          type="text"
           inputmode="numeric"
-          min="1"
-          step="1000"
           :disabled="formularioBloqueado"
-          :aria-invalid="Boolean(errorValidacion || tipoErrorServidor === '422' || tipoErrorServidor === '409')"
+          :aria-invalid="Boolean(errorValidacion || alertaServidor?.tipo === '422' || alertaServidor?.tipo === '409')"
           class="campo-oferta"
           @input="errorValidacion = ''"
         />
