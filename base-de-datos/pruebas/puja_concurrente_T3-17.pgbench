@@ -1,0 +1,5 @@
+-- T3-17: un cliente que puja. pgbench lo ejecuta en paralelo.
+-- Ejemplo (20 clientes simultaneos x 5 pujas = 100 solicitudes):
+--   pgbench -n -c 20 -j 4 -t 5 -f puja_concurrente_T3-17.pgbench subastaweb_prueba
+\set comprador random(1, 2)
+SELECT pruebas_t317.intentar_puja(:comprador);
