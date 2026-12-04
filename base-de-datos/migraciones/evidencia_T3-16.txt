@@ -1,0 +1,63 @@
+EVIDENCIA T3-16 - Indices de ofertas y estrategia de bloqueo (V6)
+Responsable: Tolo-33 (D08)
+Fecha: 2026-12-04 18:19 -05
+Motor: PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu
+Base: nueva y vacia; migraciones V1-V6 (V1-V4 de main @ 8749cfd + V5 y V6 de este PR)
+
+Documento: base-de-datos/docs/estrategia_bloqueo_pujas.md
+
+=== verificacion_T3-16.sql (incluye EXPLAIN con 20.000 ofertas de laboratorio) ===
+OK    1: flyway_schema_history registra la version 6 (indices y bloqueo)
+
+OK    2: Indice ix_bids_rank (auction_id, amount DESC, placed_at, id)
+
+OK    3: Indice ix_bids_by_user (bidder_id, placed_at DESC)
+
+OK    4: Trigger trg_bids_enforce_rules (BEFORE INSERT FOR EACH ROW) activo
+
+OK    5: Puja en subasta PENDIENTE_REVISION rechazada (BID_AUCTION_NOT_ACTIVE)
+
+OK    6: Puja despues de ends_at rechazada (BID_AUCTION_EXPIRED)
+
+OK    7: El vendedor no puede pujar en su propia subasta (BID_SELF)
+
+OK    8: Primera puja menor al precio inicial rechazada (49999 < 50000, BID_TOO_LOW)
+
+OK    9: Primera puja igual al precio inicial aceptada (50000)
+
+OK    10: Siguiente puja sin el incremento minimo rechazada (50999 < 51000)
+
+OK    11: Siguiente puja con lider + 1000 aceptada (51000)
+
+OK    12: Puja igual al lider actual rechazada (51000)
+
+OK    13: placed_at lo pone el servidor aunque el cliente envie otra hora
+
+OK    14: Cada puja aceptada actualiza auctions.updated_at (marca de la subasta)
+
+OK    15: Ofertas aceptadas estrictamente crecientes (50000, 51000, 70000)
+
+OK    16: Precio lider usa ix_bids_rank (sin recorrer toda la tabla)
+
+OK    17: Maximo usado por el trigger usa ix_bids_rank
+
+OK    18: Historial paginado usa ix_bids_rank
+
+OK    19: Mis ofertas usa ix_bids_by_user
+
+OK    20: Con datos de laboratorio, una puja menor al lider + 1000 sigue rechazada
+
+--- Planes de ejecucion (EXPLAIN) ---
+          consulta          |                                                                                            plan                                                                                            
+----------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ precio lider (T3-11)       | Limit |   ->  Index Only Scan using ix_bids_rank on bids |         Index Cond: (auction_id = 3) | 
+ maximo dentro del trigger  | Result |   InitPlan 1 (returns $0) |     ->  Limit |           ->  Index Only Scan using ix_bids_rank on bids |                 Index Cond: ((auction_id = 3) AND (amount IS NOT NULL)) | 
+ historial paginado (T3-12) | Limit |   ->  Index Only Scan using ix_bids_rank on bids |         Index Cond: (auction_id = 3) | 
+ mis ofertas (T4-11)        | Limit |   ->  Index Scan using ix_bids_by_user on bids |         Index Cond: (bidder_id = 4) | 
+(4 rows)
+
+--- Resumen ---
+            resultado             
+----------------------------------
+ T3-16: 20 de 20 pruebas exitosas
+

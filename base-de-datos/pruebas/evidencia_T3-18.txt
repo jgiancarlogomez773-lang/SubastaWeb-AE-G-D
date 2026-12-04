@@ -1,0 +1,105 @@
+EVIDENCIA T3-18 - Pruebas integradas de pujas y cierre
+Responsable: Tolo-33 (D08)
+Fecha: 2026-12-04 18:19 -05
+Motor: PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu
+Base: nueva y vacia; migraciones V1-V6 (V1-V4 de main @ 8749cfd + V5 y V6 de este PR)
+
+Alcance: matriz de escenarios a nivel de base de datos (SQL). El job de cierre usado es el procedimiento
+de referencia del modelo (Docs/07_Base_de_Datos/Modelo_Mejorado_y_Diccionario_v4.md, seccion 4).
+La concurrencia de pujas (>= 20 solicitudes en paralelo) esta en evidencia_T3-17.txt.
+Pendiente: repetir por API cuando T3-04, T3-08, T3-10 y T3-14 esten integrados en main
+(al 2026-12-04 no hay endpoint de pujas ni job de cierre en el backend).
+
+=== verificacion_T3-18.sql (matriz de escenarios) ===
+OK    1: HU-10 primera puja = precio inicial aceptada (A, 10000)
+
+OK    2: HU-10 puja sin incremento minimo rechazada (A, 10500)
+
+OK    3: HU-10 puja con lider + 1000 aceptada (A, 11000)
+
+OK    4: HU-10 auto-puja del vendedor rechazada (BID_SELF)
+
+OK    5: HU-10 puja mas alta aceptada (A, 15000 de comprador 1)
+
+OK    6: HU-10 puja en subasta PENDIENTE rechazada (BID_AUCTION_NOT_ACTIVE)
+
+OK    7: HU-11 precio lider de A = 15000 (historial 10000, 11000, 15000)
+
+OK    8: HU-13 antes del vencimiento el cierre no toca ninguna subasta
+
+OK    9: HU-12 puja tardia (despues de ends_at, aun ACTIVA) rechazada (BID_AUCTION_EXPIRED)
+
+OK    10: HU-13 el cierre finaliza exactamente las 2 subastas vencidas (A y B)
+
+OK    11: HU-13 A queda FINALIZADA con closed_at y ganador = oferta de 15000 (comprador 1)
+
+OK    12: HU-13 B sin ofertas queda FINALIZADA con winning_bid_id NULL
+
+OK    13: HU-13 C (no vencida) sigue ACTIVA y sin ganador anticipado
+
+OK    14: Evento FINALIZADA de sistema (actor NULL) registrado una vez por subasta cerrada
+
+OK    15: HU-13 doble ejecucion del cierre: no cierra nada mas
+
+OK    16: HU-13 doble ejecucion del cierre: resultado inalterado (estado, fecha, ganador)
+
+OK    17: Puja sobre subasta FINALIZADA rechazada (BID_AUCTION_NOT_ACTIVE)
+
+OK    18: Ganador de otra subasta rechazado por la FK compuesta
+
+OK    19: Las ofertas de una subasta cerrada no se pueden borrar ni cambiar
+
+OK    20: Control 2: cero ganadores de otra subasta
+
+OK    21: Control 3: cero pujas del vendedor
+
+OK    22: Control 4: cero pujas en o despues de ends_at
+
+OK    23: Control 5: cero ganadores que no son la maxima oferta
+
+OK    24: Control 6: cero FINALIZADA sin closed_at
+
+--- Resultado final de las subastas de prueba ---
+        title        |       status       | cerrada | oferta_ganadora | ofertas 
+---------------------+--------------------+---------+-----------------+---------
+ A con ofertas T3-18 | FINALIZADA         | t       | 15000           |       3
+ B sin ofertas T3-18 | FINALIZADA         | t       | Sin ofertas     |       0
+ C no vencida T3-18  | ACTIVA             | f       | Sin ofertas     |       0
+ D pendiente T3-18   | PENDIENTE_REVISION | f       | Sin ofertas     |       0
+(4 rows)
+
+--- Eventos de cierre ---
+        title        | event_type | from_status | to_status  | de_sistema |         notes         
+---------------------+------------+-------------+------------+------------+-----------------------
+ A con ofertas T3-18 | FINALIZADA | ACTIVA      | FINALIZADA | t          | Oferta ganadora 20329
+ B sin ofertas T3-18 | FINALIZADA | ACTIVA      | FINALIZADA | t          | Sin ofertas
+(2 rows)
+
+--- Resumen ---
+            resultado             
+----------------------------------
+ T3-18: 24 de 24 pruebas exitosas
+
+
+=== Doble cierre simultaneo: cierre_concurrente_T3-18.sql + pgbench (10 workers x 3) ===
+Preparado: la subasta vence en 2 segundos. Espera 3 segundos y ejecuta pgbench.
+number of clients: 10
+number of transactions actually processed: 30/30
+number of failed transactions: 0 (0.000%)
+--- Verificacion del doble cierre simultaneo ---
+ ejecuciones_del_job | ejecuciones_que_cerraron | ejecuciones_sin_efecto 
+---------------------+--------------------------+------------------------
+                  30 |                        1 |                     29
+(1 row)
+
+                                       resultado                                        
+----------------------------------------------------------------------------------------
+ T3-18 doble cierre simultaneo: OK (una sola transicion, un solo evento, ganador 30000)
+(1 row)
+
+          title           |   status   | oferta_ganadora | eventos_finalizada 
+--------------------------+------------+-----------------+--------------------
+ Cierre concurrente T3-18 | FINALIZADA |           30000 |                  1
+(1 row)
+
+Datos del cierre concurrente T3-18 borrados.

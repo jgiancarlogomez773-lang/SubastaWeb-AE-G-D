@@ -1,0 +1,331 @@
+EVIDENCIA T3-17 - Fixtures y prueba de concurrencia sobre PostgreSQL
+Responsable: Tolo-33 (D08)
+Fecha: 2026-12-04 18:19 -05
+Motor: PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu
+Base: nueva y vacia; migraciones V1-V6 (V1-V4 de main @ 8749cfd + V5 y V6 de este PR)
+
+Herramienta: pgbench (incluido en PostgreSQL). 20 clientes en paralelo x 5 pujas = 100 solicitudes por corrida.
+Cada cliente lee el lider sin bloqueo, espera 0-20 ms y envia lider + 1000 (carrera real).
+
+RESUMEN
+  Aislamiento        Solicitudes  Aceptadas  Rechazadas (motivo)                 Inconsistencias  Verificacion
+  read committed     100          10         90  BID_TOO_LOW                      0                11 de 11
+  repeatable read    100          9          91  40001 (reintentable / 409)       0                11 de 11
+  serializable       100          7          93  40001 (reintentable / 409)       0                11 de 11
+  SIN bloqueo (*)    100          11         89  BID_TOO_LOW                      importes repetidos  8 de 11
+  (*) Control negativo a proposito, en una base aparte: demuestra que sin SELECT ... FOR UPDATE
+      se aceptan varias ofertas con el mismo monto. Los FALLO 6, 7 y 8 de esa corrida son el resultado esperado.
+
+
+################ AISLAMIENTO: read committed ################
+Fixtures T3-17 creados:
+ subasta |       title        | status | starting_price | ofertas_iniciales | lider  
+---------+--------------------+--------+----------------+-------------------+--------
+     106 | Concurrencia T3-17 | ACTIVA |         100000 |                 3 | 105000
+(1 row)
+
+
+### pgbench: 20 clientes en paralelo x 5 pujas, aislamiento = read committed
+transaction type: puja_concurrente_T3-17.pgbench
+number of clients: 20
+number of threads: 4
+maximum number of tries: 10
+number of transactions per client: 5
+number of transactions actually processed: 100/100
+number of failed transactions: 0 (0.000%)
+number of transactions retried: 0 (0.000%)
+total number of retries: 0
+latency average = 23.637 ms
+tps = 846.145385 (without initial connection time)
+
+OK    1: Se registraron al menos 20 solicitudes de puja simultaneas
+
+OK    2: Hubo pujas aceptadas y pujas rechazadas por la carrera
+
+OK    3: Cada rechazo tiene un motivo esperado (BID_TOO_LOW o 40001 reintentable)
+
+OK    4: Toda puja aceptada en el registro existe en bids con el mismo monto
+
+OK    5: Ninguna puja rechazada quedo guardada en bids
+
+OK    6: Sin importes repetidos: no hay dos ofertas con el mismo monto
+
+OK    7: Sin importes contradictorios: cada oferta supera a la anterior en >= 1000
+
+OK    8: El orden de llegada (placed_at) coincide con el orden de importes
+
+OK    9: El precio lider es la ultima oferta aceptada
+
+OK    10: Consulta de control: ninguna puja del vendedor
+
+OK    11: Consulta de control: ninguna puja en o despues de ends_at
+
+--- Resumen de intentos ---
+  aislamiento   | resultado |      motivo       | intentos 
+----------------+-----------+-------------------+----------
+ read committed | ACEPTADA  | -                 |       10
+ read committed | RECHAZADA | 23514 BID_TOO_LOW |       90
+(2 rows)
+
+--- Ultimas 10 ofertas aceptadas ---
+  id   | bidder_id | amount | diferencia |           placed_at           
+-------+-----------+--------+------------+-------------------------------
+ 20114 |         7 | 115000 |       1000 | 2026-12-04 18:19:43.09977-05
+ 20103 |         7 | 114000 |       1000 | 2026-12-04 18:19:43.08633-05
+ 20093 |         8 | 113000 |       1000 | 2026-12-04 18:19:43.075925-05
+ 20084 |         8 | 112000 |       1000 | 2026-12-04 18:19:43.068905-05
+ 20072 |         7 | 111000 |       1000 | 2026-12-04 18:19:43.059506-05
+ 20062 |         7 | 110000 |       1000 | 2026-12-04 18:19:43.053123-05
+ 20054 |         8 | 109000 |       1000 | 2026-12-04 18:19:43.044864-05
+ 20045 |         7 | 108000 |       1000 | 2026-12-04 18:19:43.038869-05
+ 20032 |         8 | 107000 |       1000 | 2026-12-04 18:19:43.028284-05
+ 20019 |         7 | 106000 |       1000 | 2026-12-04 18:19:43.005588-05
+(10 rows)
+
+--- Ejemplo de carrera: mismo precio visto, solo uno gana ---
+ lider_visto | monto  | resultado |      motivo       | clientes 
+-------------+--------+-----------+-------------------+----------
+      105000 | 106000 | ACEPTADA  | -                 |        1
+      105000 | 106000 | RECHAZADA | 23514 BID_TOO_LOW |       16
+(2 rows)
+
+--- Resumen ---
+            resultado             
+----------------------------------
+ T3-17: 11 de 11 pruebas exitosas
+
+
+################ AISLAMIENTO: repeatable read ################
+Fixtures T3-17 creados:
+ subasta |       title        | status | starting_price | ofertas_iniciales | lider  
+---------+--------------------+--------+----------------+-------------------+--------
+     107 | Concurrencia T3-17 | ACTIVA |         100000 |                 3 | 105000
+(1 row)
+
+
+### pgbench: 20 clientes en paralelo x 5 pujas, aislamiento = repeatable read
+transaction type: puja_concurrente_T3-17.pgbench
+number of clients: 20
+number of threads: 4
+maximum number of tries: 10
+number of transactions per client: 5
+number of transactions actually processed: 100/100
+number of failed transactions: 0 (0.000%)
+number of transactions retried: 0 (0.000%)
+total number of retries: 0
+latency average = 24.486 ms
+tps = 816.779927 (without initial connection time)
+
+OK    1: Se registraron al menos 20 solicitudes de puja simultaneas
+
+OK    2: Hubo pujas aceptadas y pujas rechazadas por la carrera
+
+OK    3: Cada rechazo tiene un motivo esperado (BID_TOO_LOW o 40001 reintentable)
+
+OK    4: Toda puja aceptada en el registro existe en bids con el mismo monto
+
+OK    5: Ninguna puja rechazada quedo guardada en bids
+
+OK    6: Sin importes repetidos: no hay dos ofertas con el mismo monto
+
+OK    7: Sin importes contradictorios: cada oferta supera a la anterior en >= 1000
+
+OK    8: El orden de llegada (placed_at) coincide con el orden de importes
+
+OK    9: El precio lider es la ultima oferta aceptada
+
+OK    10: Consulta de control: ninguna puja del vendedor
+
+OK    11: Consulta de control: ninguna puja en o despues de ends_at
+
+--- Resumen de intentos ---
+   aislamiento   | resultado |                          motivo                           | intentos 
+-----------------+-----------+-----------------------------------------------------------+----------
+ repeatable read | ACEPTADA  | -                                                         |        9
+ repeatable read | RECHAZADA | 40001 could not serialize access due to concurrent update |       91
+(2 rows)
+
+--- Ultimas 10 ofertas aceptadas ---
+  id   | bidder_id | amount | diferencia |           placed_at           
+-------+-----------+--------+------------+-------------------------------
+ 20219 |        10 | 114000 |       1000 | 2026-12-04 18:19:43.302055-05
+ 20212 |        11 | 113000 |       1000 | 2026-12-04 18:19:43.29039-05
+ 20193 |        10 | 112000 |       1000 | 2026-12-04 18:19:43.275214-05
+ 20182 |        11 | 111000 |       1000 | 2026-12-04 18:19:43.263862-05
+ 20173 |        11 | 110000 |       1000 | 2026-12-04 18:19:43.258636-05
+ 20161 |        11 | 109000 |       1000 | 2026-12-04 18:19:43.252981-05
+ 20145 |        11 | 108000 |       1000 | 2026-12-04 18:19:43.240754-05
+ 20130 |        11 | 107000 |       1000 | 2026-12-04 18:19:43.227077-05
+ 20122 |        11 | 106000 |       1000 | 2026-12-04 18:19:43.214391-05
+ 20121 |        10 | 105000 |       4000 | 2026-12-04 18:19:43.1564-05
+(10 rows)
+
+--- Ejemplo de carrera: mismo precio visto, solo uno gana ---
+ lider_visto | monto  | resultado |                          motivo                           | clientes 
+-------------+--------+-----------+-----------------------------------------------------------+----------
+      105000 | 106000 | ACEPTADA  | -                                                         |        1
+      105000 | 106000 | RECHAZADA | 40001 could not serialize access due to concurrent update |       19
+(2 rows)
+
+--- Resumen ---
+            resultado             
+----------------------------------
+ T3-17: 11 de 11 pruebas exitosas
+
+
+################ AISLAMIENTO: serializable ################
+Fixtures T3-17 creados:
+ subasta |       title        | status | starting_price | ofertas_iniciales | lider  
+---------+--------------------+--------+----------------+-------------------+--------
+     108 | Concurrencia T3-17 | ACTIVA |         100000 |                 3 | 105000
+(1 row)
+
+
+### pgbench: 20 clientes en paralelo x 5 pujas, aislamiento = serializable
+transaction type: puja_concurrente_T3-17.pgbench
+number of clients: 20
+number of threads: 4
+maximum number of tries: 10
+number of transactions per client: 5
+number of transactions actually processed: 100/100
+number of failed transactions: 0 (0.000%)
+number of transactions retried: 0 (0.000%)
+total number of retries: 0
+latency average = 23.695 ms
+tps = 844.045680 (without initial connection time)
+
+OK    1: Se registraron al menos 20 solicitudes de puja simultaneas
+
+OK    2: Hubo pujas aceptadas y pujas rechazadas por la carrera
+
+OK    3: Cada rechazo tiene un motivo esperado (BID_TOO_LOW o 40001 reintentable)
+
+OK    4: Toda puja aceptada en el registro existe en bids con el mismo monto
+
+OK    5: Ninguna puja rechazada quedo guardada en bids
+
+OK    6: Sin importes repetidos: no hay dos ofertas con el mismo monto
+
+OK    7: Sin importes contradictorios: cada oferta supera a la anterior en >= 1000
+
+OK    8: El orden de llegada (placed_at) coincide con el orden de importes
+
+OK    9: El precio lider es la ultima oferta aceptada
+
+OK    10: Consulta de control: ninguna puja del vendedor
+
+OK    11: Consulta de control: ninguna puja en o despues de ends_at
+
+--- Resumen de intentos ---
+ aislamiento  | resultado |                          motivo                           | intentos 
+--------------+-----------+-----------------------------------------------------------+----------
+ serializable | ACEPTADA  | -                                                         |        7
+ serializable | RECHAZADA | 40001 could not serialize access due to concurrent update |       93
+(2 rows)
+
+--- Ultimas 10 ofertas aceptadas ---
+  id   | bidder_id | amount | diferencia |           placed_at           
+-------+-----------+--------+------------+-------------------------------
+ 20318 |        13 | 112000 |       1000 | 2026-12-04 18:19:43.502893-05
+ 20302 |        13 | 111000 |       1000 | 2026-12-04 18:19:43.489524-05
+ 20286 |        14 | 110000 |       1000 | 2026-12-04 18:19:43.47944-05
+ 20269 |        14 | 109000 |       1000 | 2026-12-04 18:19:43.46698-05
+ 20255 |        13 | 108000 |       1000 | 2026-12-04 18:19:43.455414-05
+ 20240 |        14 | 107000 |       1000 | 2026-12-04 18:19:43.441845-05
+ 20225 |        13 | 106000 |       1000 | 2026-12-04 18:19:43.425898-05
+ 20224 |        13 | 105000 |       4000 | 2026-12-04 18:19:43.365098-05
+ 20223 |        14 | 101000 |       1000 | 2026-12-04 18:19:43.36453-05
+ 20222 |        13 | 100000 |            | 2026-12-04 18:19:43.363534-05
+(10 rows)
+
+--- Ejemplo de carrera: mismo precio visto, solo uno gana ---
+ lider_visto | monto  | resultado |                          motivo                           | clientes 
+-------------+--------+-----------+-----------------------------------------------------------+----------
+      105000 | 106000 | ACEPTADA  | -                                                         |        1
+      105000 | 106000 | RECHAZADA | 40001 could not serialize access due to concurrent update |       19
+(2 rows)
+
+--- Resumen ---
+            resultado             
+----------------------------------
+ T3-17: 11 de 11 pruebas exitosas
+
+
+################ CONTROL NEGATIVO: misma regla SIN SELECT ... FOR UPDATE (base aparte s3x) ################
+Demuestra por que hace falta el bloqueo: sin el, la verificacion detecta importes repetidos.
+Fixtures T3-17 creados:
+ subasta |       title        | status | starting_price | ofertas_iniciales | lider  
+---------+--------------------+--------+----------------+-------------------+--------
+       1 | Concurrencia T3-17 | ACTIVA |         100000 |                 3 | 105000
+(1 row)
+
+
+### pgbench: 20 clientes en paralelo x 5 pujas, aislamiento = read committed
+transaction type: puja_concurrente_T3-17.pgbench
+number of clients: 20
+number of threads: 4
+maximum number of tries: 10
+number of transactions per client: 5
+number of transactions actually processed: 100/100
+number of failed transactions: 0 (0.000%)
+number of transactions retried: 0 (0.000%)
+total number of retries: 0
+latency average = 28.084 ms
+tps = 712.149266 (without initial connection time)
+
+OK    1: Se registraron al menos 20 solicitudes de puja simultaneas
+
+OK    2: Hubo pujas aceptadas y pujas rechazadas por la carrera
+
+OK    3: Cada rechazo tiene un motivo esperado (BID_TOO_LOW o 40001 reintentable)
+
+OK    4: Toda puja aceptada en el registro existe en bids con el mismo monto
+
+OK    5: Ninguna puja rechazada quedo guardada en bids
+
+FALLO 6: Sin importes repetidos: no hay dos ofertas con el mismo monto
+
+FALLO 7: Sin importes contradictorios: cada oferta supera a la anterior en >= 1000
+
+FALLO 8: El orden de llegada (placed_at) coincide con el orden de importes
+
+OK    9: El precio lider es la ultima oferta aceptada
+
+OK    10: Consulta de control: ninguna puja del vendedor
+
+OK    11: Consulta de control: ninguna puja en o despues de ends_at
+
+--- Resumen de intentos ---
+  aislamiento   | resultado |      motivo       | intentos 
+----------------+-----------+-------------------+----------
+ read committed | ACEPTADA  | -                 |       11
+ read committed | RECHAZADA | 23514 BID_TOO_LOW |       89
+(2 rows)
+
+--- Ultimas 10 ofertas aceptadas ---
+ id | bidder_id | amount | diferencia |           placed_at           
+----+-----------+--------+------------+-------------------------------
+ 90 |         2 | 113000 |       1000 | 2026-12-04 18:19:44.06256-05
+ 76 |         2 | 112000 |       1000 | 2026-12-04 18:19:44.047137-05
+ 61 |         3 | 111000 |       1000 | 2026-12-04 18:19:44.036368-05
+ 53 |         2 | 110000 |       1000 | 2026-12-04 18:19:44.028297-05
+ 43 |         3 | 109000 |       1000 | 2026-12-04 18:19:44.018286-05
+ 32 |         3 | 108000 |       1000 | 2026-12-04 18:19:44.007532-05
+ 21 |         3 | 107000 |          0 | 2026-12-04 18:19:43.997054-05
+ 17 |         3 | 107000 |       1000 | 2026-12-04 18:19:43.991988-05
+  6 |         3 | 106000 |          0 | 2026-12-04 18:19:43.978821-05
+  5 |         3 | 106000 |          0 | 2026-12-04 18:19:43.978017-05
+(10 rows)
+
+--- Ejemplo de carrera: mismo precio visto, solo uno gana ---
+ lider_visto | monto  | resultado |      motivo       | clientes 
+-------------+--------+-----------+-------------------+----------
+      105000 | 106000 | ACEPTADA  | -                 |        3
+      105000 | 106000 | RECHAZADA | 23514 BID_TOO_LOW |       15
+(2 rows)
+
+--- Resumen ---
+            resultado            
+---------------------------------
+ T3-17: 8 de 11 pruebas exitosas
+
