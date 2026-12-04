@@ -1,0 +1,69 @@
+EVIDENCIA T3-15 - Migracion bids y referencia de ganador (V5)
+Responsable: Tolo-33 (D08)
+Fecha: 2026-12-04 18:19 -05
+Motor: PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu
+Base: nueva y vacia; migraciones V1-V6 (V1-V4 de main @ 8749cfd + V5 y V6 de este PR)
+
+=== Migraciones aplicadas en orden ===
+OK V1__create_users_categories.sql
+OK V2__create_auctions.sql
+OK V3__seed_categories.sql
+OK V4__create_moderation_audit.sql
+OK V5__create_bids.sql
+OK V6__bids_indexes_and_locking.sql
+
+=== verificacion_T3-15.sql ===
+OK    1: flyway_schema_history registra la version 5 (create bids)
+
+OK    2: Tabla bids con id, auction_id, bidder_id, amount NUMERIC(14,0), placed_at TIMESTAMPTZ
+
+OK    3: FK bids -> auctions y bids -> users con ON DELETE RESTRICT
+
+OK    4: FK compuesta auctions(id, winning_bid_id) -> bids(auction_id, id)
+
+OK    5: CHECK ck_bids_positive y UNIQUE uq_bids_auction_id_id creados
+
+OK    6: Oferta valida aceptada (A, 10000 COP)
+
+OK    7: Importe menor a 1000 COP rechazado (CHECK ck_bids_positive)
+
+OK    8: Oferta de un usuario inexistente rechazada (FK users)
+
+OK    9: Oferta sobre una subasta inexistente rechazada
+
+OK    10: Ganador en subasta ACTIVA rechazado (ck_auctions_winner_closed)
+
+OK    11: FINALIZADA sin ganador (winning_bid_id NULL) permitido: caso sin ofertas
+
+OK    12: Ganador que es una oferta de OTRA subasta rechazado (FK compuesta)
+
+OK    13: Ganador que es una oferta de la MISMA subasta aceptado
+
+OK    14: Modificar una oferta (UPDATE) bloqueado: ofertas inmutables
+
+OK    15: Borrar ofertas (DELETE) bloqueado
+
+truncate cascades to table "auctions"
+truncate cascades to table "auction_images"
+truncate cascades to table "moderation_reviews"
+truncate cascades to table "auction_status_events"
+OK    16: Vaciar la tabla (TRUNCATE ... CASCADE) bloqueado
+
+OK    17: Borrar una subasta con ofertas bloqueado (ON DELETE RESTRICT)
+
+OK    18: Borrar un usuario con ofertas bloqueado (ON DELETE RESTRICT)
+
+OK    19: Consulta de control: cero ganadores que pertenecen a otra subasta
+
+--- Estado final de las subastas de prueba ---
+      title      |   status   | tiene_ganador | monto_ganador 
+-----------------+------------+---------------+---------------
+ Subasta A T3-15 | FINALIZADA | t             |         10000
+ Subasta B T3-15 | FINALIZADA | f             |              
+(2 rows)
+
+--- Resumen ---
+            resultado             
+----------------------------------
+ T3-15: 19 de 19 pruebas exitosas
+
