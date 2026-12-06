@@ -57,8 +57,6 @@ public class AuctionService {
         this.statusEvents = statusEvents;
     }
 
-<<<<<<< HEAD
-=======
     /**
      * HU-07: consulta las subastas pendientes para la bandeja de moderación ADMIN.
      */
@@ -77,7 +75,6 @@ public class AuctionService {
     /**
      * HU-08 / T2-12: procesa y registra la decisión de moderación.
      */
->>>>>>> origin/main
     @Transactional
     public Auction reviewAuction(
             Long auctionId,
@@ -219,7 +216,7 @@ public class AuctionService {
         return auction;
     }
 
-<<<<<<< HEAD
+    /** T2-09: mis subastas por sesión. */
     @Transactional(readOnly = true)
     public List<Auction> findMine(Long sellerId) {
         if (sellerId == null || !users.existsById(sellerId)) {
@@ -228,14 +225,6 @@ public class AuctionService {
         return auctions.findBySeller_IdOrderByCreatedAtDesc(sellerId);
     }
 
-    private void validateFields(String title, String description, int durationHours) {
-        List<FieldIssue> issues = new ArrayList<>();
-        if (title.length() < TITLE_MIN || title.length() > TITLE_MAX) {
-            issues.add(new FieldIssue("title", "El titulo debe tener entre 5 y 120 caracteres."));
-        }
-        if (description.length() < DESCRIPTION_MIN || description.length() > DESCRIPTION_MAX) {
-            issues.add(new FieldIssue("description", "La descripcion debe tener entre 20 y 2000 caracteres."));
-=======
     /** Valida las reglas de negocio antes de persistir la subasta. */
     private void validateFields(String title, String description, long price, int durationHours) {
         List<FieldIssue> issues = new ArrayList<>();
@@ -250,7 +239,6 @@ public class AuctionService {
                 || description.length() > AuctionRules.DESCRIPTION_MAX) {
             issues.add(new FieldIssue("description",
                     "La descripción debe tener entre 20 y 2000 caracteres."));
->>>>>>> origin/main
         }
 
         if (price < AuctionRules.MIN_STARTING_PRICE
@@ -260,23 +248,15 @@ public class AuctionService {
         }
 
         if (!AuctionRules.isAllowedDuration(durationHours)) {
-<<<<<<< HEAD
-            issues.add(new FieldIssue("durationHours", "La duracion debe ser de 24, 48 o 72 horas."));
-=======
             issues.add(new FieldIssue("durationHours",
                     "La duración debe ser 24, 48 o 72 horas."));
->>>>>>> origin/main
         }
 
         if (!issues.isEmpty()) {
-<<<<<<< HEAD
-            throw new DomainException(ErrorCode.VALIDATION_ERROR, "Los datos enviados no son validos.", issues);
-=======
             throw new DomainException(
                     ErrorCode.VALIDATION_ERROR,
                     "Los datos enviados no son válidos.",
                     issues);
->>>>>>> origin/main
         }
     }
 
@@ -332,7 +312,7 @@ public class AuctionService {
         long nextStartingPrice = cmd.startingPrice() != null ? cmd.startingPrice() : auction.getStartingPrice();
         int nextDurationHours = cmd.durationHours() != null ? cmd.durationHours() : auction.getDurationHours();
 
-        validateFields(nextTitle, nextDescription, nextDurationHours);
+        validateFields(nextTitle, nextDescription, nextStartingPrice, nextDurationHours);
 
         Category nextCategory = categories.findByIdAndActiveTrue(nextCategoryId)
                 .orElseThrow(() -> new DomainException(ErrorCode.VALIDATION_ERROR,

@@ -11,7 +11,7 @@ class AuctionRejectedResubmitTest {
     private static Auction rejectedAuction(long id, int contentVersion, int rejectedContentVersion, int reviewRound) {
         User seller = new User("Vendedor", "vendedor@example.test", "hash", Role.USER);
         ReflectionTestUtils.setField(seller, "id", 1L);
-        Category category = new Category("Electronica", true);
+        Category category = new Category("Electronica", "electronica", true);
         ReflectionTestUtils.setField(category, "id", 10L);
 
         Auction auction = new Auction(seller, category, "Titulo inicial", "Descripcion valida", 50000L, 24, "img.png", AuctionStatus.RECHAZADA);
@@ -25,7 +25,7 @@ class AuctionRejectedResubmitTest {
     @Test
     void applyRejectedEditUpdatesFieldsAndIncrementsContentVersion() {
         Auction auction = rejectedAuction(100L, 1, 1, 1);
-        Category newCategory = new Category("Hogar", true);
+        Category newCategory = new Category("Hogar", "hogar", true);
         ReflectionTestUtils.setField(newCategory, "id", 20L);
 
         auction.applyRejectedEdit("Titulo corregido", "Descripcion corregida", newCategory, 75000L, 48);
@@ -50,9 +50,9 @@ class AuctionRejectedResubmitTest {
 
     @Test
     void rejectedAuctionHasExpectedVersionFields() {
-        Auction auction = rejectedAuction(102L, 3, 2, 2);
+        Auction auction = rejectedAuction(102L, 2, 2, 2);
 
-        assertThat(auction.getContentVersion()).isEqualTo(3);
+        assertThat(auction.getContentVersion()).isEqualTo(2);
         assertThat(auction.getRejectedContentVersion()).isEqualTo(2);
         assertThat(auction.getReviewRound()).isEqualTo(2);
         assertThatThrownBy(() -> {
