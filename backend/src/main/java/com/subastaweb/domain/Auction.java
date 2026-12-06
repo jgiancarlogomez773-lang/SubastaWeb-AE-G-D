@@ -11,18 +11,14 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import java.time.Instant;
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 /**
-<<<<<<< HEAD
- * Subasta. Solo se mapean las columnas que usa el Sprint 1; el resto de columnas de la tabla
- * (min_increment, review_round, fechas de aprobaciÃ³n, etc.) tienen valor por defecto en la base de datos.
-=======
  * Entidad de subasta basada en la migración V2 oficial.
- * Incluye los estados, fechas y versiones necesarias
- * para la moderación administrativa y el catálogo público.
->>>>>>> origin/main
+ * Incluye los estados, fechas y versiones necesarias para la moderación administrativa,
+ * la edición/reenvío de rechazadas, el catálogo público y el cierre (T3-14).
  */
 @Entity
 @Table(name = "auctions")
@@ -57,6 +53,7 @@ public class Auction {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 22)
     private AuctionStatus status;
+
     @Column(name = "review_round", nullable = false)
     private int reviewRound = 1;
 
@@ -74,6 +71,14 @@ public class Auction {
 
     @Column(name = "ends_at")
     private Instant endsAt;
+
+    /** T3-14: momento en que el servidor cerró la subasta (obligatorio si está FINALIZADA). */
+    @Column(name = "closed_at")
+    private Instant closedAt;
+
+    /** T3-14: oferta ganadora; NULL si no hubo ofertas (RF-CIE-02). */
+    @Column(name = "winning_bid_id")
+    private Long winningBidId;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -93,35 +98,15 @@ public class Auction {
         this.createdAt = Instant.now();
     }
 
-<<<<<<< HEAD
     /**
-     * Constructor de compatibilidad: crea la subasta y su imagen a partir del nombre del archivo.
-     * Lo conserva para cÃ³digo y pruebas que ya lo usaban (el tamaÃ±o real se registra con addImage).
+     * Constructor de compatibilidad para código y pruebas que ya lo usaban. La imagen real se guarda en
+     * auction_images desde AuctionService.create; aquí el nombre del archivo se ignora.
      */
     public Auction(User seller, Category category, String title, String description,
-                   long startingPrice, int durationHours, String imagePath, AuctionStatus status) {
+            long startingPrice, int durationHours, String imagePath, AuctionStatus status) {
         this(seller, category, title, description, startingPrice, durationHours, status);
-        addImage(new AuctionImage(imagePath, guessMimeType(imagePath), 1));
     }
 
-    public void addImage(AuctionImage image) {
-        image.attachTo(this);
-        images.add(image);
-    }
-
-    private static String guessMimeType(String name) {
-        String lower = name == null ? "" : name.toLowerCase(Locale.ROOT);
-        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
-            return "image/jpeg";
-        }
-        if (lower.endsWith(".webp")) {
-            return "image/webp";
-        }
-        return "image/png";
-    }
-
-=======
->>>>>>> origin/main
     public Long getId() {
         return id;
     }
@@ -154,32 +139,6 @@ public class Auction {
         return status;
     }
 
-    public void approve(Instant decisionTime) {
-        if (status != AuctionStatus.PENDIENTE_REVISION) {
-            throw new DomainException(
-                    ErrorCode.MODERATION_CONFLICT,
-                    "La subasta ya no está pendiente de revisión.");
-        }
-
-        this.status = AuctionStatus.ACTIVA;
-        this.approvedAt = decisionTime;
-        this.startsAt = decisionTime;
-        this.endsAt = decisionTime.plus(
-                durationHours,
-                java.time.temporal.ChronoUnit.HOURS);
-    }
-
-    public void reject() {
-        if (status != AuctionStatus.PENDIENTE_REVISION) {
-            throw new DomainException(
-                    ErrorCode.MODERATION_CONFLICT,
-                    "La subasta ya no está pendiente de revisión.");
-        }
-
-        this.status = AuctionStatus.RECHAZADA;
-        this.rejectedContentVersion = this.contentVersion;
-    }
-
     public int getReviewRound() {
         return reviewRound;
     }
@@ -204,42 +163,72 @@ public class Auction {
         return endsAt;
     }
 
-<<<<<<< HEAD
-    @Column(name = "review_round", nullable = false)
-    private int reviewRound = 1;
-
-    @Column(name = "content_version", nullable = false)
-    private int contentVersion = 1;
-
-    @Column(name = "rejected_content_version", nullable = false)
-    private int rejectedContentVersion = 0;
-
-    public int getReviewRound() {
-        return reviewRound;
+    public Instant getClosedAt() {
+        return closedAt;
     }
 
-    public int getContentVersion() {
-        return contentVersion;
+    public Long getWinningBidId() {
+        return winningBidId;
     }
 
-    public int getRejectedContentVersion() {
-        return rejectedContentVersion;
+    /** RN-05: al aprobar, starts_at y ends_at se calculan desde la hora del servidor. */
+    public void approve(Instant decisionTime) {
+        if (status != AuctionStatus.PENDIENTE_REVISION) {
+            throw new DomainException(
+                    ErrorCode.MODERATION_CONFLICT,
+                    "La subasta ya no está pendiente de revisión.");
+        }
+
+        this.status = AuctionStatus.ACTIVA;
+        this.approvedAt = decisionTime;
+        this.startsAt = decisionTime;
+        this.endsAt = decisionTime.plus(durationHours, ChronoUnit.HOURS);
     }
 
+    public void reject() {
+        if (status != AuctionStatus.PENDIENTE_REVISION) {
+            throw new DomainException(
+                    ErrorCode.MODERATION_CONFLICT,
+                    "La subasta ya no está pendiente de revisión.");
+        }
+
+        this.status = AuctionStatus.RECHAZADA;
+        this.rejectedContentVersion = this.contentVersion;
+    }
+
+    /** T2-10: aplica la edición de una subasta RECHAZADA y sube la versión del contenido. */
     public void applyRejectedEdit(String title, String description, Category category,
-                                  long startingPrice, int durationHours) {
+            long startingPrice, int durationHours) {
         this.title = title;
         this.description = description;
         this.category = category;
-        this.startingPrice = startingPrice;
-        this.durationHours = durationHours;
+        this.startingPrice = BigDecimal.valueOf(startingPrice);
+        this.durationHours = (short) durationHours;
         this.contentVersion += 1;
     }
 
+    /** T2-10: reenvía una RECHAZADA a revisión en una nueva ronda. */
     public void markResubmitted() {
         this.status = AuctionStatus.PENDIENTE_REVISION;
         this.reviewRound += 1;
     }
-=======
->>>>>>> origin/main
+
+    /** T3-14: true solo si está ACTIVA y su fecha final ya llegó según la hora indicada. */
+    public boolean isDueForClosing(Instant now) {
+        return status == AuctionStatus.ACTIVA && endsAt != null && !endsAt.isAfter(now);
+    }
+
+    /**
+     * T3-14: cierra la subasta. winningBidId es null si no hubo ofertas.
+     * Si ya está FINALIZADA (o aún no vence) lanza AUCTION_CONFLICT: el cierre nunca se aplica dos veces.
+     */
+    public void close(Instant closedAt, Long winningBidId) {
+        if (!isDueForClosing(closedAt)) {
+            throw new DomainException(ErrorCode.AUCTION_CONFLICT,
+                    "La subasta no está activa o todavía no vence.");
+        }
+        this.status = AuctionStatus.FINALIZADA;
+        this.closedAt = closedAt;
+        this.winningBidId = winningBidId;
+    }
 }
