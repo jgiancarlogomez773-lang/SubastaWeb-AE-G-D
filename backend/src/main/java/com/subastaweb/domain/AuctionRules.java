@@ -7,6 +7,8 @@ public final class AuctionRules {
 
     /** RN-07: precio inicial desde COP 1.000, entero positivo. */
     public static final long MIN_STARTING_PRICE = 1_000L;
+    /** RN-08: incremento mínimo entre ofertas aceptadas, en COP. */
+    public static final long MIN_BID_INCREMENT = 1_000L;
     /** Supuesto a confirmar con el PO (el contrato no define un máximo). */
     public static final long MAX_STARTING_PRICE = 1_000_000_000L;
 

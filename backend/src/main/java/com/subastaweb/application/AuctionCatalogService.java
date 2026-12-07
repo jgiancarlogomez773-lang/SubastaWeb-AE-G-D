@@ -6,6 +6,13 @@ import com.subastaweb.domain.DomainException;
 import com.subastaweb.domain.ErrorCode;
 import com.subastaweb.domain.FieldIssue;
 import com.subastaweb.persistence.AuctionRepository;
+import com.subastaweb.domain.AuctionRules;
+import com.subastaweb.domain.Bid;
+import com.subastaweb.persistence.BidRepository;
+import com.subastaweb.api.dto.PublicBidResponse;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -22,13 +29,19 @@ public class AuctionCatalogService {
 
     private final AuctionRepository auctions;
     private final AuctionAccessPolicy accessPolicy;
+    private final BidRepository bids;
 
-    public AuctionCatalogService(AuctionRepository auctions, AuctionAccessPolicy accessPolicy) {
+    public AuctionCatalogService(AuctionRepository auctions,
+            AuctionAccessPolicy accessPolicy, BidRepository bids) {
         this.auctions = auctions;
         this.accessPolicy = accessPolicy;
+        this.bids = bids;
     }
 
-    /** T2-13: solo ACTIVA y FINALIZADA. Las pendientes y rechazadas nunca salen en el catálogo. */
+    /**
+     * T2-13: solo ACTIVA y FINALIZADA. Las pendientes y rechazadas nunca salen en
+     * el catálogo.
+     */
     @Transactional(readOnly = true)
     public Page<Auction> listPublic(int page, int size) {
         List<FieldIssue> issues = new ArrayList<>();
@@ -46,7 +59,8 @@ public class AuctionCatalogService {
     }
 
     /**
-     * T2-14: detalle. Si la subasta no existe o no es pública (y quien pregunta no es su dueño)
+     * T2-14: detalle. Si la subasta no existe o no es pública (y quien pregunta no
+     * es su dueño)
      * la respuesta es la misma: 404, sin revelar que existe.
      */
     @Transactional(readOnly = true)
@@ -56,5 +70,75 @@ public class AuctionCatalogService {
                         "La subasta no está disponible."));
         accessPolicy.requireVisible(actorId, auction);
         return auction;
+    }
+
+    /** T3-11: precio líder y monto mínimo de la próxima oferta. */
+    @Transactional(readOnly = true)
+    public AuctionPrice getCurrentPrice(Auction auction) {
+        Optional<Bid> leadingBid = auction.getEndsAt() == null
+                ? Optional.empty()
+                : bids.findFirstByAuctionIdAndPlacedAtBeforeOrderByAmountDescPlacedAtAscIdAsc(
+                        auction.getId(), auction.getEndsAt());
+
+        long currentPrice = leadingBid.map(Bid::getAmount)
+                .orElse(auction.getStartingPrice());
+
+        long minNextBid = leadingBid.isPresent()
+                ? currentPrice + AuctionRules.MIN_BID_INCREMENT
+                : auction.getStartingPrice();
+
+        return new AuctionPrice(currentPrice, minNextBid);
+    }
+
+    public record AuctionPrice(long currentPrice, long minNextBid) {
+    }
+
+    /** T3-12: historial público paginado, sin datos personales. */
+    @Transactional(readOnly = true)
+    public Page<PublicBidResponse> getBidHistory(Long id, int page, int size) {
+
+        Auction auction = getVisible(id, null);
+
+        List<FieldIssue> issues = new ArrayList<>();
+
+        if (page < 0 || page > MAX_PAGE) {
+            issues.add(new FieldIssue("page",
+                    "La página debe estar entre 0 y 100000."));
+        }
+
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            issues.add(new FieldIssue("size",
+                    "El tamaño debe estar entre 1 y 50."));
+        }
+
+        if (!issues.isEmpty()) {
+            throw new DomainException(
+                    ErrorCode.VALIDATION_ERROR,
+                    "Los parámetros de consulta no son válidos.",
+                    issues);
+        }
+
+        PageRequest pageable = PageRequest.of(page, size);
+
+        if (auction.getEndsAt() == null) {
+            return Page.empty(pageable);
+        }
+
+        Page<Bid> history = bids.findByAuctionIdAndPlacedAtBeforeOrderByPlacedAtDescIdDesc(
+                id, auction.getEndsAt(), pageable);
+
+        List<Long> bidderIds = bids.findBidderIdsInFirstBidOrder(
+                id, auction.getEndsAt());
+
+        Map<Long, String> aliases = new HashMap<>();
+
+        for (int i = 0; i < bidderIds.size(); i++) {
+            aliases.put(bidderIds.get(i), "Postor " + (i + 1));
+        }
+
+        return history.map(bid -> new PublicBidResponse(
+                aliases.get(bid.getBidderId()),
+                bid.getAmount(),
+                bid.getPlacedAt()));
     }
 }

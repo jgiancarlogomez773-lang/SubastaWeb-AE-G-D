@@ -1,0 +1,202 @@
+SUBASTAWEB - SPRINT 3
+EVIDENCIA TECNICA T3-11 Y T3-12
+Fecha de ejecucion: 06/12/2026
+Issues: #59 y #60
+Rama: feat/t3-11-t3-12-precio-historial
+
+1. OBJETIVO
+
+T3-11: consultar el precio lider de una subasta
+y el monto minimo de la siguiente oferta.
+
+T3-12: consultar el historial publico paginado
+de ofertas sin exponer datos personales.
+
+2. DEPENDENCIAS
+
+T3-15: tabla bids y restricciones disponibles.
+Migraciones Flyway V1-V6 disponibles.
+T3-12 depende de la implementacion de T3-11.
+
+3. PRUEBAS AUTOMATIZADAS
+
+Motor de pruebas: H2 en memoria.
+
+Comando:
+mvn -f backend/pom.xml -Dtest=CatalogIntegrationTest test
+
+Resultado:
+Tests run: 19
+Failures: 0
+Errors: 0
+Skipped: 0
+BUILD SUCCESS
+
+Suite general:
+mvn -f backend/pom.xml test
+
+Resultado:
+Tests run: 96
+Failures: 0
+Errors: 0
+Skipped: 0
+BUILD SUCCESS
+
+Casos cubiertos:
+- Subasta sin ofertas.
+- Subasta con una oferta.
+- Seleccion de la oferta de mayor importe.
+- Exclusión de ofertas de otras subastas.
+- Exclusión de ofertas tardias.
+- Historial vacio.
+- Historial paginado y ordenado.
+- Alias anonimos consistentes entre paginas.
+- Ausencia de datos personales.
+- Subastas privadas e inexistentes.
+- Validacion de parametros de paginacion.
+- Historial de subastas finalizadas.
+
+4. VALIDACION MANUAL EN POSTGRESQL
+
+Motor: PostgreSQL 16.16.
+Base de datos aislada: subastaweb_sprint3.
+Migraciones V1-V6 aplicadas correctamente.
+Backend ejecutado en localhost:8080.
+
+Se utilizaron los fixtures existentes de T3-17
+y una subasta adicional sin ofertas.
+
+4.1. T3-11 - Subasta con ofertas
+
+GET /api/v1/auctions/1
+
+HTTP 200
+startingPrice: 100000
+currentPrice: 105000
+minNextBid: 106000
+status: ACTIVA
+
+Resultado: correcto.
+
+4.2. T3-11 - Subasta sin ofertas
+
+GET /api/v1/auctions/2
+
+HTTP 200
+startingPrice: 50000
+currentPrice: 50000
+minNextBid: 50000
+status: ACTIVA
+
+Resultado: correcto.
+
+4.3. T3-12 - Primera pagina
+
+GET /api/v1/auctions/1/bids?page=0&size=2
+
+HTTP 200
+Postor 1: 105000
+Postor 2: 101000
+
+page: 0
+size: 2
+totalItems: 3
+totalPages: 2
+
+Resultado: correcto.
+
+4.4. T3-12 - Segunda pagina
+
+GET /api/v1/auctions/1/bids?page=1&size=2
+
+HTTP 200
+Postor 1: 100000
+
+page: 1
+size: 2
+totalItems: 3
+totalPages: 2
+
+Resultado: correcto.
+
+Las ofertas incluyen alias, monto y fecha.
+No se exponen identificadores internos,
+nombres ni correos de los participantes.
+
+4.5. T3-12 - Historial sin ofertas
+
+GET /api/v1/auctions/2/bids
+
+HTTP 200
+items: []
+page: 0
+size: 12
+totalItems: 0
+totalPages: 0
+
+Resultado: correcto.
+
+5. CASOS NEGATIVOS EN POSTGRESQL
+
+GET /api/v1/auctions/999999
+HTTP 404 - AUCTION_NOT_PUBLIC
+
+GET /api/v1/auctions/999999/bids
+HTTP 404 - AUCTION_NOT_PUBLIC
+
+GET /api/v1/auctions/1/bids?page=-1
+HTTP 422 - VALIDATION_ERROR
+
+GET /api/v1/auctions/1/bids?size=51
+HTTP 422 - VALIDATION_ERROR
+
+POST /api/v1/auctions/1/bids sin autenticacion
+HTTP 401 - AUTH_REQUIRED
+
+La ultima comprobacion valida la proteccion
+de seguridad, no la implementacion del POST.
+
+6. DECISIONES DE IMPLEMENTACION
+
+- Incremento minimo de COP 1000 segun RN-08.
+- Primera oferta desde el precio inicial.
+- Historial ordenado por fecha descendente.
+- Desempate del historial por ID descendente.
+- Alias por subasta: Postor 1, Postor 2, etc.
+- Alias asignados segun la primera oferta.
+- Pagina inicial: 0.
+- Tamano predeterminado: 12.
+- Tamano permitido: 1 a 50.
+- Numero de pagina permitido: 0 a 100000.
+- Acceso publico al historial de subastas
+  activas y finalizadas.
+- Conservacion de las reglas de visibilidad
+  del detalle de subasta.
+
+7. ALCANCE Y LIMITACIONES
+
+Las pruebas automatizadas se ejecutaron en H2.
+Las comprobaciones HTTP manuales se realizaron
+sobre PostgreSQL real.
+
+Los casos de subastas privadas y finalizadas
+se verificaron mediante pruebas automatizadas.
+
+No se realizaron pruebas especificas de
+concurrencia sobre las consultas de lectura.
+
+La aprobacion formal del acta G3-01 queda
+pendiente. Las decisiones de alias y paginacion
+se documentan para coordinacion con frontend y PO.
+
+Este archivo es un resumen manual de los
+resultados observados, no una transcripcion
+literal de los registros de ejecucion.
+
+8. CONCLUSION
+
+Implementacion tecnica de T3-11 y T3-12
+validada mediante pruebas automatizadas
+y comprobaciones manuales en PostgreSQL.
+
+Pendiente: revision e integracion del Pull Request.
