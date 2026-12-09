@@ -4,9 +4,9 @@ import com.subastaweb.domain.Auction;
 import java.time.Instant;
 
 /**
- * Detalle público de una subasta. No incluye ningún dato del vendedor (sin PII).
- * T3-13: incluye startsAt, endsAt y serverTime (hora oficial del servidor) para que la cuenta regresiva
- * de la interfaz no dependa del reloj del cliente.
+ * Detalle público de una subasta, sin datos personales.
+ * T3-11: precio líder y próxima oferta mínima.
+ * T3-13: fechas y hora oficial del servidor.
  */
 public record PublicAuctionDetail(
         Long id,
@@ -14,6 +14,8 @@ public record PublicAuctionDetail(
         String description,
         CategoryResponse category,
         long startingPrice,
+        long currentPrice,
+        long minNextBid,
         int durationHours,
         String status,
         Instant startsAt,
@@ -21,18 +23,32 @@ public record PublicAuctionDetail(
         Instant createdAt,
         Instant serverTime) {
 
-    /** Usa la hora actual del servidor como hora oficial. */
     public static PublicAuctionDetail from(Auction auction) {
         return from(auction, Instant.now());
     }
 
     public static PublicAuctionDetail from(Auction auction, Instant serverTime) {
+        return from(
+                auction,
+                auction.getStartingPrice(),
+                auction.getStartingPrice(),
+                serverTime);
+    }
+
+    public static PublicAuctionDetail from(
+            Auction auction,
+            long currentPrice,
+            long minNextBid,
+            Instant serverTime) {
+
         return new PublicAuctionDetail(
                 auction.getId(),
                 auction.getTitle(),
                 auction.getDescription(),
                 CategoryResponse.from(auction.getCategory()),
                 auction.getStartingPrice(),
+                currentPrice,
+                minNextBid,
                 auction.getDurationHours(),
                 auction.getStatus().name(),
                 auction.getStartsAt(),

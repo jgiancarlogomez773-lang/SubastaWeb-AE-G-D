@@ -10,11 +10,13 @@ import com.subastaweb.application.AuctionCatalogService;
 import com.subastaweb.application.AuctionService;
 import com.subastaweb.application.CreateAuctionCommand;
 import com.subastaweb.application.UpdateAuctionCommand;
+import com.subastaweb.api.dto.PublicBidResponse;
 import com.subastaweb.domain.Auction;
 import com.subastaweb.security.SessionUser;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
+import java.time.Instant;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -46,22 +48,43 @@ public class AuctionController {
     /** T2-13: catálogo público paginado (solo ACTIVA y FINALIZADA). */
     @GetMapping
     public PageResponse<PublicAuctionSummary> list(@RequestParam(defaultValue = "0") int page,
-                                                   @RequestParam(defaultValue = "12") int size) {
+            @RequestParam(defaultValue = "12") int size) {
         Page<Auction> result = catalogService.listPublic(page, size);
         List<PublicAuctionSummary> items = result.getContent().stream().map(PublicAuctionSummary::from).toList();
         return PageResponse.of(result, items);
     }
 
-    /** T2-14: detalle protegido por estado. Una subasta privada responde 404 a quien no sea su dueño. */
+    /**
+     * T2-14 y T3-11: detalle protegido con precio líder y próxima oferta mínima.
+     */
     @GetMapping("/{id}")
     public PublicAuctionDetail detail(@PathVariable Long id, @AuthenticationPrincipal SessionUser user) {
         Auction auction = catalogService.getVisible(id, user == null ? null : user.id());
-        return PublicAuctionDetail.from(auction);
+
+        var price = catalogService.getCurrentPrice(auction);
+
+        return PublicAuctionDetail.from(
+                auction,
+                price.currentPrice(),
+                price.minNextBid(),
+                Instant.now());
+    }
+
+    /** T3-12: historial público paginado de ofertas. */
+    @GetMapping("/{id}/bids")
+    public PageResponse<PublicBidResponse> bidHistory(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size) {
+
+        Page<PublicBidResponse> result = catalogService.getBidHistory(id, page, size);
+
+        return PageResponse.of(result, result.getContent());
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<AuctionResponse> create(@Valid @ModelAttribute CreateAuctionForm form,
-                                                  @AuthenticationPrincipal SessionUser user) throws IOException {
+            @AuthenticationPrincipal SessionUser user) throws IOException {
         MultipartFile file = form.getImage();
         byte[] image = (file == null || file.isEmpty()) ? null : file.getBytes();
         Auction auction = auctionService.create(user.id(), new CreateAuctionCommand(
@@ -83,8 +106,8 @@ public class AuctionController {
 
     @PatchMapping("/{id}")
     public ResponseEntity<AuctionResponse> patch(@PathVariable Long id,
-                                                 @RequestBody UpdateAuctionRequest body,
-                                                 @AuthenticationPrincipal SessionUser user) {
+            @RequestBody UpdateAuctionRequest body,
+            @AuthenticationPrincipal SessionUser user) {
         if (user == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
@@ -99,8 +122,8 @@ public class AuctionController {
 
     @PostMapping("/{id}/resubmit")
     public ResponseEntity<AuctionResponse> resubmit(@PathVariable Long id,
-                                                    @RequestParam(required = false) Integer contentVersion,
-                                                    @AuthenticationPrincipal SessionUser user) {
+            @RequestParam(required = false) Integer contentVersion,
+            @AuthenticationPrincipal SessionUser user) {
         if (user == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }

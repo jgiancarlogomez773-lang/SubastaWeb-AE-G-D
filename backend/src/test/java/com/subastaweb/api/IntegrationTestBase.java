@@ -10,6 +10,7 @@ import com.subastaweb.persistence.CategoryRepository;
 import com.subastaweb.persistence.UserRepository;
 import com.subastaweb.persistence.ModerationReviewRepository;
 import com.subastaweb.persistence.AuctionStatusEventRepository;
+import com.subastaweb.persistence.BidRepository;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -73,6 +74,8 @@ abstract class IntegrationTestBase {
     protected ModerationReviewRepository moderationReviews;
     @Autowired
     protected AuctionStatusEventRepository statusEvents;
+    @Autowired
+    protected BidRepository bids;
 
     @BeforeEach
     void cleanDatabaseAndUploads() throws IOException {
@@ -80,6 +83,7 @@ abstract class IntegrationTestBase {
         moderationReviews.deleteAllInBatch();
         statusEvents.deleteAllInBatch();
         auctionImages.deleteAllInBatch();
+        bids.deleteAllInBatch();
         auctions.deleteAllInBatch();
         users.deleteAllInBatch();
         categories.deleteAllInBatch();
