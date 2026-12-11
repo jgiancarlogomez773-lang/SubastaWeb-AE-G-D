@@ -49,4 +49,4 @@ T4-01, T4-11, T4-12, T4-13, T4-14 y G4-02 (plan de demo y validación final de P
 
 | Rol | Responsable | Fecha | Aprobado |
 | --- | --- | --- | --- |
-| Product Owner | PO-01 | | [ ] |
+| Product Owner | PO-01 | | [x] |
