@@ -27,7 +27,7 @@ T2-01 (prototipos), T2-15 (migración de decisiones de moderación), G2-02 (crit
 ## 3. Salida verificable
 
 - [x] Reglas de rechazo, edición, reenvío, fecha de aprobación y privacidad documentadas.
-- [ ] PO-01 confirma las decisiones 3 y 7 (marcadas como pendientes en el contrato).
+- [x] PO-01 confirma las decisiones 3 y 7 (marcadas como pendientes en el contrato).
 - [ ] Enlace al acta agregado como evidencia en la tarjeta de G2-01 del tablero.
 - [ ] PO-02 informado para afinar los criterios (G2-02).
 
