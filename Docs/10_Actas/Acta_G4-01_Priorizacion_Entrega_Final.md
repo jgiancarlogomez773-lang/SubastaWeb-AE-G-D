@@ -20,10 +20,10 @@
 
 | Historia | Incluida | Fuera de esta entrega | Motivo (PO-01) |
 | --- | --- | --- | --- |
-| HU-15 Mis ofertas | [ ] | [ ] | |
-| HU-16 Filtros de catálogo | [ ] | [ ] | |
-| HU-17 Historial de moderación | [ ] | [ ] | |
-| HU-18 Administración de usuarios | [ ] | [ ] | |
+| HU-15 Mis ofertas | [ ] | [ ] |El MVP no está libre de bloqueantes: falta HU-14. Se pasa a trabajo posterior al MVP.|
+| HU-16 Filtros de catálogo | [ ] | [ ] |Mismo criterio. El catálogo público ya funciona sin filtros y no afecta el recorrido P0.|
+| HU-17 Historial de moderación | [ ] | [ ] |Es de uso interno del ADMIN y no es necesaria para la demo. La decisión por ronda ya queda registrada.|
+| HU-18 Administración de usuarios | [ ] | [ ] |Es una historia solo administrativa y sin dependencia del recorrido P0. Queda como mejora posterior.|
 
 Las historias que queden fuera se registran como trabajo posterior al MVP; sus tareas no cuentan para el cierre del sprint.
 
