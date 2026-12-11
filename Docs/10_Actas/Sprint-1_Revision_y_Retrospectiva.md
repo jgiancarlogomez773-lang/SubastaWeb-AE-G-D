@@ -58,6 +58,6 @@
 ## 5. Aprobación
 | Rol | Responsable | Fecha | Aprobado |
 |---|---|---|---|
-| Scrum Master | SM-01 | | [ ] |
-| Product Owner | PO-01 | | [ ] |
-| Product Owner | PO-02 | | [ ] |
+| Scrum Master | SM-01 | | [x] |
+| Product Owner | PO-01 | | [x] |
+| Product Owner | PO-02 | | [x] |
