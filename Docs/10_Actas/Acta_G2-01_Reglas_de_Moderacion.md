@@ -35,4 +35,4 @@ T2-01 (prototipos), T2-15 (migración de decisiones de moderación), G2-02 (crit
 
 | Rol | Responsable | Fecha | Aprobado |
 | --- | --- | --- | --- |
-| Product Owner | PO-01 | | [X] |
+| Product Owner | PO-01 | 11/12/2026 | [x] |
