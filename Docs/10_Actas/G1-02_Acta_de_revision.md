@@ -229,5 +229,5 @@ RF-AUT-01 → HU-01 → TC-01 · RF-AUT-02 y RF-AUT-03 → HU-02 → TC-02 · RF
 ## 9. Aprobación
 | Rol | Nombre | Decisión | Fecha |
 |---|---|---|---|
-| PO-02 (revisión) | @Joseber32 | [ ] | [ ] |
-| PO-01 (aprobación) | [nombre] | [ ] | [ ] |
+| PO-02 (revisión) | @Joseber32 | [X] | [ ] |
+| PO-01 (aprobación) | [gian] | [X] | [ ] |
