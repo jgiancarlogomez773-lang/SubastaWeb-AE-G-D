@@ -4,6 +4,8 @@ import { pedir, ErrorApi } from './api'
 import { usarMock } from './auth'
 import { construirFormulario } from './formularioSolicitud'
 
+const STORAGE_KEY_HISTORIAL_PUJAS = 'subastaweb_historial_pujas_s3'
+
 const CATEGORIAS_MOCK = [
   { id: 1, name: 'Accesorios' },
   { id: 2, name: 'Deportes' },
@@ -234,6 +236,26 @@ const CATALOGO_PUBLICO_MOCK = [
 
 const pausa = (ms = 400) => new Promise((r) => setTimeout(r, ms))
 
+function sincronizarConPujasMock(item) {
+  if (!item || typeof window === 'undefined') return item
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY_HISTORIAL_PUJAS)
+    if (!raw) return item
+    const mapa = JSON.parse(raw)
+    const pujas = mapa?.[Number(item.id)]
+    if (!Array.isArray(pujas) || pujas.length === 0) return item
+
+    const lider = Number(pujas[0]?.amount ?? item.currentPrice ?? item.startingPrice ?? 0)
+    return {
+      ...item,
+      currentPrice: Math.max(lider, Number(item.currentPrice ?? 0)),
+      bidsCount: Math.max(pujas.length, Number(item.bidsCount || 0)),
+    }
+  } catch {
+    return item
+  }
+}
+
 async function categoriasMock() {
   await pausa(150)
   return CATEGORIAS_MOCK
@@ -407,7 +429,7 @@ async function catalogoPublicoMock({ page = 1, size = 6, categoryId = '', status
   // Regla DoD: Visitante ve solo ACTIVA o FINALIZADA, nunca pendientes ni rechazadas
   let visibles = CATALOGO_PUBLICO_MOCK.filter(
     (s) => s.status === 'ACTIVA' || s.status === 'FINALIZADA'
-  )
+  ).map(sincronizarConPujasMock)
 
   if (categoryId) {
     visibles = visibles.filter((s) => Number(s.categoryId) === Number(categoryId))
@@ -466,6 +488,7 @@ const rechazarAdminReal = (id, reason, contentVersion) =>
     reason: reason.trim(),
     ...(contentVersion ? { contentVersion } : {}),
   })
+
 // GET /auctions?page=&size=&categoryId=&status= -> 200 (público, HU-09)
 async function catalogoPublicoReal({ page = 1, size = 6, categoryId = '', status = '' } = {}) {
   const params = new URLSearchParams()
@@ -511,7 +534,7 @@ async function detallePublicoMock(id) {
     MIS_SUBASTAS_MOCK.find((s) => s.id === numId) ||
     PENDIENTES_ADMIN_MOCK.find((s) => s.id === numId)
 
-  return sanitizarDetallePublico(encontrada)
+  return sanitizarDetallePublico(sincronizarConPujasMock(encontrada))
 }
 
 // GET /auctions/{id} -> 200 (público, solo ACTIVA o FINALIZADA)
