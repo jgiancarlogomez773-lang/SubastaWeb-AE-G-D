@@ -2,15 +2,18 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { obtenerDetallePublico } from '../services/subastas'
+import { obtenerHistorialOfertas } from '../services/pujas'
 import FormularioPuja from '../components/FormularioPuja.vue'
 
 const route = useRoute()
 const router = useRouter()
 
 const subasta = ref(null)
+const historialOfertas = ref([])
 const cargando = ref(true)
 const error = ref('')
 const noDisponible = ref(false)
+const mostrarTodoHistorial = ref(false)
 
 const moneda = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -27,6 +30,14 @@ const tiempoVencido = computed(() => {
 
 const estadoVisible = computed(() => (tiempoVencido.value ? 'FINALIZADA' : subasta.value?.status))
 
+const hayOfertas = computed(
+  () => Number(subasta.value?.bidsCount || 0) > 0 || historialOfertas.value.length > 0
+)
+
+const ofertasVisibles = computed(() =>
+  mostrarTodoHistorial.value ? historialOfertas.value : historialOfertas.value.slice(0, 5)
+)
+
 function formatearFechaHora(iso) {
   if (!iso) return 'No disponible'
   const fecha = new Date(iso)
@@ -38,6 +49,18 @@ function formatearFechaHora(iso) {
     hour: 'numeric',
     minute: '2-digit',
   })
+}
+
+function tiempoRelativo(iso) {
+  if (!iso) return 'recién'
+  const diffSeg = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000))
+  if (diffSeg < 60) return 'hace un momento'
+  const min = Math.floor(diffSeg / 60)
+  if (min < 60) return `hace ${min} min`
+  const horas = Math.floor(min / 60)
+  if (horas < 24) return `hace ${horas} h`
+  const dias = Math.floor(horas / 24)
+  return `hace ${dias} d`
 }
 
 function tiempoRestante(item) {
@@ -59,22 +82,24 @@ function tiempoRestante(item) {
   return `${horas} h ${minutos} min`
 }
 
-function manejarPujaRegistrada(resultado) {
-  if (!subasta.value || !resultado) return
+function aplicarEstadoLider(estado) {
+  if (!subasta.value || !estado) return
+  const historialActualizado = Array.isArray(estado.history)
+    ? estado.history
+    : historialOfertas.value
+
+  if (Array.isArray(estado.history)) {
+    historialOfertas.value = estado.history
+  }
+
   subasta.value = {
     ...subasta.value,
-    currentPrice: resultado.currentPrice ?? resultado.amount,
-    bidsCount: resultado.bidsCount ?? Number(subasta.value.bidsCount || 0) + 1,
-  }
-}
-
-function manejarConflictoActualizado(datos) {
-  if (!subasta.value || !datos) return
-  if (datos.currentPrice != null) {
-    subasta.value = {
-      ...subasta.value,
-      currentPrice: Number(datos.currentPrice),
-    }
+    currentPrice: estado.currentPrice ?? historialActualizado[0]?.amount ?? subasta.value.currentPrice,
+    bidsCount:
+      estado.bidsCount ??
+      Math.max(historialActualizado.length, Number(subasta.value.bidsCount || 0)),
+    status: estado.status || subasta.value.status,
+    endsAt: estado.endsAt || subasta.value.endsAt,
   }
 }
 
@@ -83,9 +108,16 @@ async function cargarDetalle(id) {
   error.value = ''
   noDisponible.value = false
   subasta.value = null
+  historialOfertas.value = []
+  mostrarTodoHistorial.value = false
 
   try {
-    subasta.value = await obtenerDetallePublico(id)
+    const [detalle, historial] = await Promise.all([
+      obtenerDetallePublico(id),
+      obtenerHistorialOfertas(id).catch(() => []),
+    ])
+    subasta.value = detalle
+    historialOfertas.value = historial
   } catch (e) {
     if (e.status === 404 || e.status === 403) {
       noDisponible.value = true
@@ -190,7 +222,7 @@ watch(
           <div class="fila-precios">
             <div>
               <span class="etiqueta-dato">
-                {{ Number(subasta.bidsCount || 0) > 0 ? 'Oferta líder' : 'Precio inicial' }}
+                {{ hayOfertas ? 'Oferta líder' : 'Precio inicial' }}
               </span>
               <strong class="monto-principal">
                 {{ moneda.format(Number(subasta.currentPrice ?? subasta.startingPrice ?? 0)) }} COP
@@ -205,14 +237,15 @@ watch(
 
           <p class="resumen-pujas">
             Precio inicial: {{ moneda.format(Number(subasta.startingPrice || 0)) }} COP ·
-            {{ Number(subasta.bidsCount || 0) }} {{ Number(subasta.bidsCount || 0) === 1 ? 'puja registrada' : 'pujas registradas' }}
+            {{ Number(subasta.bidsCount || historialOfertas.length || 0) }}
+            {{ Number(subasta.bidsCount || historialOfertas.length || 0) === 1 ? 'puja registrada' : 'pujas registradas' }}
           </p>
 
           <FormularioPuja
             :subasta="subasta"
             :tiempo-vencido="tiempoVencido"
-            @puja-registrada="manejarPujaRegistrada"
-            @conflicto-actualizado="manejarConflictoActualizado"
+            @puja-registrada="aplicarEstadoLider"
+            @lider-actualizado="aplicarEstadoLider"
           />
 
           <div v-if="estadoVisible === 'FINALIZADA'" class="caja-finalizada">
@@ -229,6 +262,47 @@ watch(
         <section class="bloque-descripcion">
           <h2>Descripción del artículo</h2>
           <p>{{ subasta.description }}</p>
+        </section>
+
+        <section class="bloque-historial">
+          <div class="cabecera-historial">
+            <h2>Historial de ofertas</h2>
+            <p class="nota-privacidad">
+              Se muestran alias anónimo, importe y fecha/hora; nunca se exponen correos ni identidad privada.
+            </p>
+          </div>
+
+          <div v-if="historialOfertas.length === 0" class="historial-vacio">
+            <strong>Aún no hay ofertas</strong>
+            <span>
+              El precio actual es el precio inicial: {{ moneda.format(Number(subasta.startingPrice || 0)) }} COP. Sé el primero en ofertar.
+            </span>
+          </div>
+
+          <ul v-else class="lista-historial">
+            <li v-for="(oferta, idx) in ofertasVisibles" :key="oferta.id" class="fila-oferta">
+              <div class="datos-oferta">
+                <div class="monto-y-badge">
+                  <strong>{{ moneda.format(oferta.amount) }} COP</strong>
+                  <span v-if="idx === 0" class="badge-lider">Líder</span>
+                </div>
+                <span class="alias-anonimo">{{ oferta.alias || `Postor #${historialOfertas.length - idx}` }}</span>
+              </div>
+              <div class="meta-fecha">
+                <span class="tiempo-oferta">{{ tiempoRelativo(oferta.createdAt) }}</span>
+                <span class="fecha-corta">{{ formatearFechaHora(oferta.createdAt) }}</span>
+              </div>
+            </li>
+          </ul>
+
+          <button
+            v-if="historialOfertas.length > 5"
+            type="button"
+            class="btn-secundario btn-ver-mas"
+            @click="mostrarTodoHistorial = !mostrarTodoHistorial"
+          >
+            {{ mostrarTodoHistorial ? 'Ver menos ofertas' : 'Ver más ofertas' }}
+          </button>
         </section>
       </div>
     </article>
@@ -419,19 +493,109 @@ watch(
   justify-content: flex-end;
 }
 
-.bloque-descripcion {
-  margin-top: 0.5rem;
+.bloque-descripcion,
+.bloque-historial {
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  padding: 1.15rem 1.25rem;
 }
 
-.bloque-descripcion h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1.1rem;
+.bloque-descripcion h2,
+.bloque-historial h2 {
+  margin: 0 0 0.45rem;
+  font-size: 1.05rem;
 }
 
 .bloque-descripcion p {
   margin: 0;
   line-height: 1.6;
   color: var(--texto);
+}
+
+.nota-privacidad {
+  margin: 0 0 0.85rem;
+  font-size: 0.84rem;
+  color: var(--suave);
+}
+
+.historial-vacio {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border-radius: 10px;
+  background: var(--fondo);
+  font-size: 0.88rem;
+  color: var(--suave);
+}
+
+.lista-historial {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.fila-oferta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  background: var(--fondo);
+}
+
+.datos-oferta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.monto-y-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.alias-anonimo {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--suave);
+}
+
+.badge-lider {
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--menta);
+  color: var(--menta-texto);
+}
+
+.meta-fecha {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.15rem;
+}
+
+.tiempo-oferta {
+  font-size: 0.82rem;
+  color: var(--suave);
+}
+
+.fecha-corta {
+  font-size: 0.76rem;
+  color: var(--suave);
+}
+
+.btn-ver-mas {
+  margin-top: 0.75rem;
+  width: 100%;
 }
 
 .btn-primario {
