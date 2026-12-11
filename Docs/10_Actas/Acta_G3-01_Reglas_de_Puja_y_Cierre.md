@@ -38,4 +38,4 @@ T3-01 (prototipos de puja), T3-09 (validación de ofertas en backend), T3-15 (mi
 
 | Rol | Responsable | Fecha | Aprobado |
 | --- | --- | --- | --- |
-| Product Owner | PO-01 | | [X] |
+| Product Owner | PO-01 | 11/12/2026 | [x] |
