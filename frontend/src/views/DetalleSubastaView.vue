@@ -1,9 +1,15 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { obtenerDetallePublico } from '../services/subastas'
-import { obtenerHistorialOfertas } from '../services/pujas'
+import {
+  obtenerHistorialOfertas,
+  releerLiderSubasta,
+  suscribirCambiosPuja,
+} from '../services/pujas'
 import FormularioPuja from '../components/FormularioPuja.vue'
+
+const INTERVALO_SONDEO_MS = 8000
 
 const route = useRoute()
 const router = useRouter()
@@ -14,6 +20,10 @@ const cargando = ref(true)
 const error = ref('')
 const noDisponible = ref(false)
 const mostrarTodoHistorial = ref(false)
+const refrescandoSondeo = ref(false)
+
+let idSondeo = null
+let desuscribirCanal = null
 
 const moneda = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -103,7 +113,45 @@ function aplicarEstadoLider(estado) {
   }
 }
 
+async function refrescarEnSondeo() {
+  if (!subasta.value?.id || estadoVisible.value === 'FINALIZADA') return
+  if (typeof document !== 'undefined' && document.hidden) return
+  if (refrescandoSondeo.value) return
+
+  refrescandoSondeo.value = true
+  try {
+    const estadoLider = await releerLiderSubasta(subasta.value.id, subasta.value)
+    aplicarEstadoLider(estadoLider)
+  } catch {
+    // Error transitorio de sondeo ignorado para no interrumpir la vista
+  } finally {
+    refrescandoSondeo.value = false
+  }
+}
+
+function detenerSincronizacion() {
+  if (idSondeo !== null) {
+    window.clearInterval(idSondeo)
+    idSondeo = null
+  }
+  if (desuscribirCanal) {
+    desuscribirCanal()
+    desuscribirCanal = null
+  }
+}
+
+function iniciarSincronizacion(idSubasta) {
+  detenerSincronizacion()
+  desuscribirCanal = suscribirCambiosPuja((subastaNotificada) => {
+    if (subastaNotificada == null || Number(subastaNotificada) === Number(idSubasta)) {
+      refrescarEnSondeo()
+    }
+  })
+  idSondeo = window.setInterval(refrescarEnSondeo, INTERVALO_SONDEO_MS)
+}
+
 async function cargarDetalle(id) {
+  detenerSincronizacion()
   cargando.value = true
   error.value = ''
   noDisponible.value = false
@@ -118,6 +166,18 @@ async function cargarDetalle(id) {
     ])
     subasta.value = detalle
     historialOfertas.value = historial
+
+    if (historial.length > 0) {
+      aplicarEstadoLider({
+        currentPrice: historial[0].amount,
+        bidsCount: Math.max(historial.length, Number(detalle?.bidsCount || 0)),
+        history: historial,
+      })
+    }
+
+    if (detalle?.status !== 'FINALIZADA') {
+      iniciarSincronizacion(id)
+    }
   } catch (e) {
     if (e.status === 404 || e.status === 403) {
       noDisponible.value = true
@@ -137,6 +197,10 @@ watch(
   },
   { immediate: true }
 )
+
+onBeforeUnmount(() => {
+  detenerSincronizacion()
+})
 </script>
 
 <template>

@@ -1,13 +1,16 @@
-// Servicio de pujas (Sprint 3 - T3-03, T3-04 y T3-05).
-// Con VITE_USAR_MOCK distinto de 'false' simula estados y concurrencia; con 'false' consume /api/v1.
+// Servicio de pujas (Sprint 3 - T3-03, T3-04, T3-05 y T3-06).
+// Con VITE_USAR_MOCK distinto de 'false' sincroniza entre pestañas vía localStorage y BroadcastChannel;
+// con 'false' consume /api/v1.
 import { pedir, ErrorApi } from './api'
 import { usarMock } from './auth'
 import { sesion } from '../stores/sesion'
 
 const pausa = (ms = 320) => new Promise((r) => setTimeout(r, ms))
+const STORAGE_KEY_HISTORIAL = 'subastaweb_historial_pujas_s3'
+const STORAGE_KEY_CONFLICTO = 'subastaweb_conflicto_409_s3'
+const CANAL_PUJAS = 'subastaweb_canal_pujas_s3'
 
-// Historial simulado en memoria por subasta (solo montos, alias anónimo y marcas de tiempo)
-const HISTORIAL_MOCK = {
+const HISTORIAL_INICIAL = {
   101: [
     { id: 'b-1', amount: 385000, createdAt: new Date(Date.now() - 4 * 60000).toISOString() },
     { id: 'b-2', amount: 375000, createdAt: new Date(Date.now() - 18 * 60000).toISOString() },
@@ -25,8 +28,82 @@ const HISTORIAL_MOCK = {
   ],
 }
 
-const CONFLICTO_PENDIENTE_MOCK = {
-  305: true,
+function clonarRespaldo(respaldo) {
+  if (typeof structuredClone === 'function') {
+    return structuredClone(respaldo)
+  }
+  return JSON.parse(JSON.stringify(respaldo))
+}
+
+function leerMapaStorage(clave, respaldo) {
+  try {
+    const raw = window.localStorage.getItem(clave)
+    if (!raw) return clonarRespaldo(respaldo)
+    return JSON.parse(raw)
+  } catch {
+    return clonarRespaldo(respaldo)
+  }
+}
+
+function guardarMapaStorage(clave, valor) {
+  try {
+    window.localStorage.setItem(clave, JSON.stringify(valor))
+  } catch {
+    // Ignorar errores de cuota o entorno sin storage
+  }
+}
+
+export function notificarCambioPuja(auctionId) {
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const canal = new BroadcastChannel(CANAL_PUJAS)
+      canal.postMessage({ auctionId: Number(auctionId), ts: Date.now() })
+      canal.close()
+    }
+  } catch {
+    // Ignorar si BroadcastChannel no está disponible
+  }
+}
+
+export function suscribirCambiosPuja(callback) {
+  const manejadorCanal = (evento) => {
+    if (evento?.data?.auctionId != null) {
+      callback(Number(evento.data.auctionId))
+    }
+  }
+  const manejadorStorage = (evento) => {
+    if (evento.key === STORAGE_KEY_HISTORIAL && evento.newValue) {
+      callback(null)
+    }
+  }
+
+  let canal = null
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      canal = new BroadcastChannel(CANAL_PUJAS)
+      canal.addEventListener('message', manejadorCanal)
+    }
+  } catch {
+    canal = null
+  }
+
+  window.addEventListener('storage', manejadorStorage)
+
+  return () => {
+    if (canal) {
+      canal.removeEventListener('message', manejadorCanal)
+      canal.close()
+    }
+    window.removeEventListener('storage', manejadorStorage)
+  }
+}
+
+function obtenerMapaHistorialMock() {
+  return leerMapaStorage(STORAGE_KEY_HISTORIAL, HISTORIAL_INICIAL)
+}
+
+function obtenerMapaConflictoMock() {
+  return leerMapaStorage(STORAGE_KEY_CONFLICTO, { 305: true })
 }
 
 export function calcularMinimoPuja(subasta) {
@@ -52,7 +129,6 @@ export function esSubastaPropia(subasta, usuario) {
   return Boolean(subasta.isOwnAuction)
 }
 
-// Garantiza que nunca se expongan correos, nombres reales ni datos privados en el historial público
 function sanitizarOfertaPublica(item, index, total) {
   const {
     email: _e1,
@@ -89,17 +165,21 @@ function normalizarHistorial(crudo) {
 }
 
 async function obtenerHistorialMock(auctionId) {
-  await pausa(150)
-  return normalizarHistorial(HISTORIAL_MOCK[Number(auctionId)] || [])
+  await pausa(140)
+  const mapa = obtenerMapaHistorialMock()
+  return normalizarHistorial(mapa[Number(auctionId)] || [])
 }
 
 async function releerLiderMock(auctionId, subastaActual = null) {
-  await pausa(160)
+  await pausa(150)
   const key = Number(auctionId)
-  const historial = normalizarHistorial(HISTORIAL_MOCK[key] || [])
+  const mapa = obtenerMapaHistorialMock()
+  const historial = normalizarHistorial(mapa[key] || [])
   const lider = historial[0]
-  const currentPrice = lider ? lider.amount : Number(subastaActual?.currentPrice ?? subastaActual?.startingPrice ?? 0)
-  const bidsCount = Math.max(historial.length, Number(subastaActual?.bidsCount || 0))
+  const currentPrice = lider
+    ? lider.amount
+    : Number(subastaActual?.currentPrice ?? subastaActual?.startingPrice ?? 0)
+  const bidsCount = historial.length > 0 ? historial.length : Number(subastaActual?.bidsCount || 0)
   const incremento = Number(subastaActual?.minIncrement || 1000)
   const minimumBid =
     bidsCount === 0 && currentPrice <= Number(subastaActual?.startingPrice || 0)
@@ -115,7 +195,7 @@ async function releerLiderMock(auctionId, subastaActual = null) {
 }
 
 async function enviarPujaMock(auctionId, { amount, subasta }) {
-  await pausa(340)
+  await pausa(320)
   const key = Number(auctionId)
   const monto = Number(amount)
 
@@ -133,7 +213,13 @@ async function enviarPujaMock(auctionId, { amount, subasta }) {
     })
   }
 
-  const minimo = calcularMinimoPuja(subasta)
+  const estadoPrevio = await releerLiderMock(key, subasta)
+  const minimo = calcularMinimoPuja({
+    ...subasta,
+    currentPrice: estadoPrevio.currentPrice,
+    bidsCount: estadoPrevio.bidsCount,
+  })
+
   if (!Number.isFinite(monto) || monto < minimo) {
     throw new ErrorApi(422, {
       code: 'BID_TOO_LOW',
@@ -142,18 +228,25 @@ async function enviarPujaMock(auctionId, { amount, subasta }) {
     })
   }
 
-  if (subasta?.simularConflictoPuja409 || CONFLICTO_PENDIENTE_MOCK[key]) {
-    CONFLICTO_PENDIENTE_MOCK[key] = false
+  const conflictos = obtenerMapaConflictoMock()
+  if (subasta?.simularConflictoPuja409 || conflictos[key]) {
+    conflictos[key] = false
+    guardarMapaStorage(STORAGE_KEY_CONFLICTO, conflictos)
+
     const ofertaConcurrente = Math.max(
-      Number(subasta?.currentPrice || subasta?.startingPrice || 0) + 5000,
+      Number(estadoPrevio.currentPrice || subasta?.startingPrice || 0) + 5000,
       monto
     )
-    if (!HISTORIAL_MOCK[key]) HISTORIAL_MOCK[key] = []
-    HISTORIAL_MOCK[key].unshift({
+    const mapa = obtenerMapaHistorialMock()
+    if (!mapa[key]) mapa[key] = []
+    mapa[key].unshift({
       id: `b-concurrent-${Date.now()}`,
       amount: ofertaConcurrente,
       createdAt: new Date().toISOString(),
     })
+    guardarMapaStorage(STORAGE_KEY_HISTORIAL, mapa)
+    notificarCambioPuja(key)
+
     const nuevoMinimo = ofertaConcurrente + Number(subasta?.minIncrement || 1000)
     throw new ErrorApi(409, {
       code: 'OUTBID_CONFLICT',
@@ -163,17 +256,20 @@ async function enviarPujaMock(auctionId, { amount, subasta }) {
     })
   }
 
-  if (!HISTORIAL_MOCK[key]) HISTORIAL_MOCK[key] = []
-  HISTORIAL_MOCK[key].unshift({
+  const mapa = obtenerMapaHistorialMock()
+  if (!mapa[key]) mapa[key] = []
+  mapa[key].unshift({
     id: `b-${Date.now()}`,
     amount: monto,
     createdAt: new Date().toISOString(),
   })
+  guardarMapaStorage(STORAGE_KEY_HISTORIAL, mapa)
+  notificarCambioPuja(key)
 
   return releerLiderMock(key, {
     ...subasta,
     currentPrice: monto,
-    bidsCount: HISTORIAL_MOCK[key].length,
+    bidsCount: mapa[key].length,
   })
 }
 
