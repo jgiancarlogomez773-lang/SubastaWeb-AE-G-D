@@ -33,4 +33,4 @@ T1-01 (prototipos), T1-09 (registro en backend), T1-11 (contrato de solicitud), 
 
 | Rol | Responsable | Fecha | Aprobado |
 | --- | --- | --- | --- |
-| Product Owner | PO-01 | | [ ] |
+| Product Owner | PO-01 | | [X] |
