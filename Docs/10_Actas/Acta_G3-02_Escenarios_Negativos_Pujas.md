@@ -1,0 +1,71 @@
+# Acta de escenarios — G3-02 Diseñar escenarios negativos de pujas
+
+**Proyecto:** SubastaWeb · **Sprint:** 3 · **Tarea:** G3-02 · **Responsable:** PO-02 · **Estimación:** 2 h
+**Documentos base:** Acta G3-01, SRS-SW-004 v4.0, PLAN-SW-004 v4.0 y `contratos/sprint-3.md`
+**Alcance:** HU-10, HU-11, HU-12 y HU-13
+
+## 1. Escenarios negativos aprobados
+
+| ID | Situación | Resultado esperado | Respuesta / mensaje |
+| --- | --- | --- | --- |
+| EN-01 | Visitante intenta pujar | La oferta no se registra | 401 `AUTH_REQUIRED` |
+| EN-02 | El vendedor intenta pujar en su publicación | La oferta no se registra | 403 `SELF_BID_NOT_ALLOWED` |
+| EN-03 | Usuario usa un monto menor al precio inicial | La oferta no se registra | 422 `VALIDATION_ERROR` o 422 `BID_TOO_LOW` |
+| EN-04 | Usuario usa un monto menor al líder más COP 1.000 | La oferta no se registra | 409 `BID_BELOW_MINIMUM` |
+| EN-05 | Dos usuarios pujan simultáneamente por debajo del nuevo mínimo | Solo persiste la puja válida que ganó la carrera | 201 para la válida; 409 para las rechazadas |
+| EN-06 | Otra persona supera el mínimo mientras la oferta está pendiente | El cliente recibe conflicto y debe refrescar el precio | 409 `BID_BELOW_MINIMUM` |
+| EN-07 | Se intenta pujar después de `ends_at`, aunque el cierre aún no haya corrido | La oferta no se registra | 409 `AUCTION_CLOSED` |
+| EN-08 | El reloj del navegador está desfasado | La hora local no modifica la decisión | Se usa `serverTime` y `endsAt` del servidor |
+| EN-09 | Se intenta pujar sobre una subasta PENDIENTE, RECHAZADA o FINALIZADA | La oferta no se registra | 409 `AUCTION_CLOSED` o `AUCTION_NOT_ACTIVE` |
+| EN-10 | Se intenta pujar una cantidad no entera, negativa o vacía | La oferta no se registra | 422 `VALIDATION_ERROR` |
+| EN-11 | La carga del detalle falla por red | No se muestra un temporizador inexacto como válido | Estado de carga/error y botón Reintentar |
+| EN-12 | Falla el envío de una oferta por red | La oferta no se marca como registrada | Error visual y posibilidad de reintentar |
+| EN-13 | El cierre se ejecuta antes del vencimiento | No cambia ninguna subasta | Cero subastas cerradas |
+| EN-14 | Una subasta vencida tiene pujas | Pasa a FINALIZADA una sola vez | El mayor bid válido queda como ganador |
+| EN-15 | Una subasta vencida no tiene pujas | Pasa a FINALIZADA con ganador nulo | `winner_bid_id = NULL` |
+| EN-16 | El trabajo de cierre se ejecuta dos veces | El resultado no cambia ni duplica eventos | Ejecución posterior sin cierres ni cambios |
+| EN-17 | Se intenta modificar o eliminar una puja ya aceptada | La operación no procede | Immutabilidad, 409 o restricción de base de datos |
+| EN-18 | El historial público pertenece a una subasta privada o inexistente | No se revelan pujas ni datos privados | 404 `AUCTION_NOT_PUBLIC` |
+
+## 2. Textos aprobados para estados negativos
+
+| Estado | Texto |
+| --- | --- |
+| Invitado | `Para ofertar necesitas iniciar sesión.` |
+| Puja propia | `No puedes ofertar en tu propia subasta.` |
+| Monto bajo | `Tu oferta debe ser de al menos [mínimo vigente] COP.` |
+| Carrera perdida | `Alguien ofertó antes que tú. El mínimo ahora es [mínimo vigente] COP.` |
+| Subasta vencida | `Esta subasta ya terminó; no se aceptan más ofertas.` |
+| Sin ofertas | `Esta subasta terminó sin ofertas.` |
+| Error al cargar | `No pudimos cargar la subasta. Revisa tu conexión e inténtalo de nuevo.` |
+| Error al ofertar | `No pudimos enviar tu oferta. Revisa tu conexión e inténtalo de nuevo. Tu oferta no se registró.` |
+| Error de sincronización | `No pudimos sincronizar la hora con el servidor. El tiempo que ves puede no ser exacto.` |
+| Finalizada | `Finalizada` / `Esta subasta ya terminó y no recibe más ofertas.` |
+
+## 3. Evidencia mínima de aceptación
+
+- Primera puja igual al precio inicial aceptada.
+- Oferta siguiente rechazada por debajo de líder + COP 1.000.
+- Oferta siguiente igual a líder + COP 1.000 aceptada.
+- Auto-puja rechazada.
+- Puja tardía rechazada después de `ends_at`.
+- Puja simultánea probada con al menos 20 solicitudes.
+- Solo persiste la puja válida en la carrera simultánea.
+- Subasta vencida con ganador seleccionada una sola vez.
+- Subasta vencida sin pujas con `winner_bid_id = NULL`.
+- Segunda ejecución del cierre sin cambios ni eventos duplicados.
+- Historial público sin nombres, correos, teléfonos ni identificadores de postor.
+- Estado móvil verificable sin recorte del formulario ni del temporizador.
+
+Las verificaciones SQL de concurrencia y cierre ya tienen cobertura en `base-de-datos/pruebas/verificacion_T3-17.sql` y `base-de-datos/pruebas/verificacion_T3-18.sql`.
+
+## 4. Evidencia y aprobación
+
+- [ ] PO-02 valida los escenarios negativos y textos de interfaz.
+- [ ] Evidencia enlazada a la tarjeta G3-02.
+- [ ] T3-01 puede comenzar una vez aprobados los mensajes y estados.
+- [ ] Los resultados de T3-17 y T3-18 quedan adjuntos al HITO-S3.
+
+| Rol | Responsable | Fecha | Aprobado |
+| --- | --- | --- | --- |
+| PO-02 | PO-02 | | [ ] |
