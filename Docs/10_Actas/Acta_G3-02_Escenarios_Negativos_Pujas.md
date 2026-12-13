@@ -1,6 +1,6 @@
 # Acta de escenarios — G3-02 Diseñar escenarios negativos de pujas
 
-**Proyecto:** SubastaWeb · **Sprint:** 3 · **Tarea:** G3-02 · **Responsable:** PO-02 · **Estimación:** 2 h
+**Proyecto:** SubastaWeb · **Sprint:** 3 · **Tarea:** G3-02 · **Responsable:** PO-02 (@Joseber32) · **Estimación:** 2 h
 **Documentos base:** Acta G3-01, SRS-SW-004 v4.0, PLAN-SW-004 v4.0 y `contratos/sprint-3.md`
 **Alcance:** HU-10, HU-11, HU-12 y HU-13
 
@@ -59,21 +59,29 @@
 
 Las verificaciones SQL de concurrencia y cierre ya tienen cobertura en `base-de-datos/pruebas/verificacion_T3-17.sql` y `base-de-datos/pruebas/verificacion_T3-18.sql`.
 
-## 4. Evidencia y aprobación
+## 4. Consistencia con G3-01
 
-- [ ] PO-02 valida los escenarios negativos y textos de interfaz.
+- La primera puja y el incremento mínimo respetan las decisiones 1 y 2 de G3-01.
+- Los montos inválidos o inferiores al mínimo usan los resultados HTTP y códigos ya definidos en G3-01 y el contrato del Sprint 3.
+- La no auto-oferta, la hora oficial, la concurrencia, la inmutabilidad, el ganador, el sin ganador y la privacidad coinciden con las decisiones 4, 6 a 12 de G3-01.
+- Las subastas PENDIENTE o RECHAZADA no revelan su existencia; una subasta FINALIZADA se informa como cerrada.
+
+## 5. Evidencia y aprobación
+
+- [x] PO-02 valida los escenarios negativos y textos de interfaz.
 - [ ] Evidencia enlazada a la tarjeta G3-02.
-- [ ] T3-01 puede comenzar una vez aprobados los mensajes y estados.
+- [x] T3-01 puede comenzar una vez aprobados los mensajes y estados.
 - [ ] Los resultados de T3-17 y T3-18 quedan adjuntos al HITO-S3.
 
 | Rol | Responsable | Fecha | Aprobado |
 | --- | --- | --- | --- |
-| PO-02 | PO-02 | | [ ] |
+| PO-02 | PO-02 (@Joseber32) | 13/12/2026 | [x] |
 | Product Owner | PO-01 | 13/12/2026 | [x] |
 
-## 5. Cambios aprobados
+## 6. Cambios aprobados
 
 | Fecha | Cambio | Decide |
 | --- | --- | --- |
 | 13/12/2026 | EN-03 responde 409 `BID_BELOW_MINIMUM`, igual que G3-01 (decisión 3). | PO-01 |
 | 13/12/2026 | EN-09 responde 404 `AUCTION_NOT_PUBLIC` en subastas PENDIENTE o RECHAZADA y 409 `AUCTION_CLOSED` en FINALIZADA. | PO-01 |
+| 13/12/2026 | PO-02 reemplaza y aprueba el acta G3-02, quedando alineada con G3-01 y los escenarios de aceptación del Sprint 3. | PO-02 |
