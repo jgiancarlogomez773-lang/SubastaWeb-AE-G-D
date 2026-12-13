@@ -19,7 +19,7 @@
 | EN-09 | Se intenta pujar sobre una subasta PENDIENTE, RECHAZADA o FINALIZADA | La oferta no se registra | PENDIENTE o RECHAZADA: 404 `AUCTION_NOT_PUBLIC` (no se revela que existe). FINALIZADA: 409 `AUCTION_CLOSED` |
 | EN-10 | Se intenta pujar una cantidad no entera, negativa o vacía | La oferta no se registra | 422 `VALIDATION_ERROR` |
 | EN-11 | La carga del detalle falla por red | No se muestra un temporizador inexacto como válido | Estado de carga/error y botón Reintentar |
-| EN-12 | Falla el envío de una oferta por red | La oferta no se marca como registrada | Error visual y posibilidad de reintentar |
+| EN-12 | El comprador envía una oferta y se pierde la conexión antes de recibir respuesta | El resultado queda incierto: el servidor pudo registrar la oferta | Error visual; actualizar la subasta y verificar el precio e historial antes de reintentar |
 | EN-13 | El cierre se ejecuta antes del vencimiento | No cambia ninguna subasta | Cero subastas cerradas |
 | EN-14 | Una subasta vencida tiene pujas | Pasa a FINALIZADA una sola vez | El mayor bid válido queda como ganador |
 | EN-15 | Una subasta vencida no tiene pujas | Pasa a FINALIZADA con ganador nulo | `winner_bid_id = NULL` |
@@ -38,7 +38,7 @@
 | Subasta vencida | `Esta subasta ya terminó; no se aceptan más ofertas.` |
 | Sin ofertas | `Esta subasta terminó sin ofertas.` |
 | Error al cargar | `No pudimos cargar la subasta. Revisa tu conexión e inténtalo de nuevo.` |
-| Error al ofertar | `No pudimos enviar tu oferta. Revisa tu conexión e inténtalo de nuevo. Tu oferta no se registró.` |
+| Error al ofertar (resultado incierto) | `No pudimos confirmar si tu oferta se registró. Actualiza la subasta antes de volver a intentarlo.` |
 | Error de sincronización | `No pudimos sincronizar la hora con el servidor. El tiempo que ves puede no ser exacto.` |
 | Finalizada | `Finalizada` / `Esta subasta ya terminó y no recibe más ofertas.` |
 
@@ -85,3 +85,4 @@ Las verificaciones SQL de concurrencia y cierre ya tienen cobertura en `base-de-
 | 13/12/2026 | EN-03 responde 409 `BID_BELOW_MINIMUM`, igual que G3-01 (decisión 3). | PO-01 |
 | 13/12/2026 | EN-09 responde 404 `AUCTION_NOT_PUBLIC` en subastas PENDIENTE o RECHAZADA y 409 `AUCTION_CLOSED` en FINALIZADA. | PO-01 |
 | 13/12/2026 | PO-02 reemplaza y aprueba el acta G3-02, quedando alineada con G3-01 y los escenarios de aceptación del Sprint 3. | PO-02 |
+| 13/12/2026 | EN-12 aclara que, ante pérdida de conexión, la puja puede haberse registrado; se debe actualizar la subasta antes de reintentar. | PO-02 |

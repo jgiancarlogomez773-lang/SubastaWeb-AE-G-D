@@ -173,7 +173,7 @@ async function manejarEnvio() {
       sesion: 'Tu sesión venció. Vuelve a iniciar sesión.',
       cerrada: 'La subasta no admite más ofertas.',
       privada: 'Subasta no disponible.',
-      red: 'No pudimos confirmar tu oferta. Revisa el historial antes de volver a intentarlo.',
+      red: 'No pudimos confirmar si tu oferta se registró. Actualiza la subasta antes de volver a intentarlo.',
     }
     alertaServidor.value = { tipo, texto: mensajes[tipo] }
     if (tipo === 'privada' || tipo === 'cerrada') emit(tipo)

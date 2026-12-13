@@ -213,6 +213,26 @@ test('F-02 conserva el recibo tras un 503 y evita repetir la puja ante una lectu
   assert.ok(ui.boton().props.disabled)
 })
 
+test('F-02 una respuesta de red perdida no afirma que la puja falló y actualiza antes de reintentar', async t => {
+  const ui = await montar(t)
+  ui.api.enviar = () => {
+    Object.assign(ui.api.detalle, { minNextBid: 61000, currentPrice: 60000, bidsCount: 1 })
+    ui.api.historial = {
+      items: [{ alias: 'Postor 1', amount: 60000, placedAt: '2026-12-13T10:01:00Z' }],
+      totalItems: 1, page: 0, totalPages: 1,
+    }
+    throw new TypeError('Failed to fetch')
+  }
+
+  await ui.enviar()
+  await esperar()
+
+  assert.match(ui.texto(), /No pudimos confirmar si tu oferta se registró\. Actualiza la subasta antes de volver a intentarlo\./)
+  assert.match(ui.texto(), /61\.000/)
+  assert.ok(ui.boton().props.disabled)
+  assert.deepEqual(ui.api.envios, [{ amount: 60000 }])
+})
+
 test('F-02 un solo POST y recibo visible aunque el detalle deje de estar disponible', async t => {
   const ui = await montar(t)
   ui.api.enviar = () => {
