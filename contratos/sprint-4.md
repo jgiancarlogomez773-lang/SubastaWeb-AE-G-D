@@ -78,6 +78,13 @@
 {"code":"BID_BELOW_MINIMUM","message":"La oferta no supera el mínimo vigente","requestId":"req-123"}
 ```
 
+**Resultado `GET /api/v1/auctions/{id}/result`:** solo hay resultado cuando la subasta está FINALIZADA. Mientras siga ACTIVA, aunque ya haya vencido y el cierre no haya corrido, responde 409 (`AUCTION_CONFLICT`). Una subasta privada o inexistente responde 404 (`AUCTION_NOT_PUBLIC`). El `alias` es el mismo del historial público (RN-16) y `ganador` es `null` si no hubo ofertas.
+
+```json
+{"id":42,"titulo":"Reloj antiguo de bolsillo","estado":"FINALIZADA","totalPujas":3,
+ "ganador":{"alias":"Postor 1","importe":25000}}
+```
+
 ## 5. Reglas de negocio aplicables
 
 - **RN-13:** Al cerrar, gana la mayor oferta aceptada; si no hubo pujas, NULL.

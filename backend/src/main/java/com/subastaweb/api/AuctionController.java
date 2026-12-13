@@ -1,6 +1,7 @@
 package com.subastaweb.api;
 
 import com.subastaweb.api.dto.AuctionResponse;
+import com.subastaweb.api.dto.AuctionResultResponse;
 import com.subastaweb.api.dto.CreateAuctionForm;
 import com.subastaweb.api.dto.PageResponse;
 import com.subastaweb.api.dto.PublicAuctionDetail;
@@ -80,6 +81,12 @@ public class AuctionController {
         Page<PublicBidResponse> result = catalogService.getBidHistory(id, page, size);
 
         return PageResponse.of(result, result.getContent());
+    }
+
+    /** T4-09: resultado público de una subasta finalizada. */
+    @GetMapping("/{id}/result")
+    public AuctionResultResponse result(@PathVariable Long id) {
+        return catalogService.getResult(id);
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

@@ -38,4 +38,7 @@ public interface BidRepository extends JpaRepository<Bid, Long> {
     List<Long> findBidderIdsInFirstBidOrder(
             @Param("auctionId") Long auctionId,
             @Param("endsAt") Instant endsAt);
+
+    /** T4-09: total de ofertas aceptadas antes de la fecha final. */
+    long countByAuctionIdAndPlacedAtBefore(Long auctionId, Instant endsAt);
 }
