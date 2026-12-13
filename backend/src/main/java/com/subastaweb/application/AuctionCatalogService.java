@@ -9,6 +9,7 @@ import com.subastaweb.persistence.AuctionRepository;
 import com.subastaweb.domain.AuctionRules;
 import com.subastaweb.domain.Bid;
 import com.subastaweb.persistence.BidRepository;
+import com.subastaweb.api.dto.AuctionResultResponse;
 import com.subastaweb.api.dto.PublicBidResponse;
 import java.util.HashMap;
 import java.util.Map;
@@ -127,18 +128,51 @@ public class AuctionCatalogService {
         Page<Bid> history = bids.findByAuctionIdAndPlacedAtBeforeOrderByPlacedAtDescIdDesc(
                 id, auction.getEndsAt(), pageable);
 
+        Map<Long, String> aliases = publicAliases(auction);
+
+        return history.map(bid -> new PublicBidResponse(
+                aliases.get(bid.getBidderId()),
+                bid.getAmount(),
+                bid.getPlacedAt()));
+    }
+
+    /**
+     * T4-09: resultado público. El ganador es el que guardó el cierre (RN-13); mientras la subasta
+     * no esté FINALIZADA no se declara ninguno, aunque ya haya vencido.
+     */
+    @Transactional(readOnly = true)
+    public AuctionResultResponse getResult(Long id) {
+        Auction auction = getVisible(id, null);
+        if (auction.getStatus() != AuctionStatus.FINALIZADA) {
+            throw new DomainException(ErrorCode.AUCTION_CONFLICT,
+                    "La subasta sigue activa; todavía no hay resultado.");
+        }
+
+        AuctionResultResponse.Winner winner = null;
+        if (auction.getWinningBidId() != null) {
+            Bid bid = bids.findById(auction.getWinningBidId()).orElseThrow();
+            winner = new AuctionResultResponse.Winner(
+                    publicAliases(auction).get(bid.getBidderId()), bid.getAmount());
+        }
+
+        return new AuctionResultResponse(
+                auction.getId(),
+                auction.getTitle(),
+                auction.getStatus().name(),
+                bids.countByAuctionIdAndPlacedAtBefore(id, auction.getEndsAt()),
+                winner);
+    }
+
+    /** RN-16: alias públicos, numerando a los postores según su primera oferta. */
+    private Map<Long, String> publicAliases(Auction auction) {
         List<Long> bidderIds = bids.findBidderIdsInFirstBidOrder(
-                id, auction.getEndsAt());
+                auction.getId(), auction.getEndsAt());
 
         Map<Long, String> aliases = new HashMap<>();
 
         for (int i = 0; i < bidderIds.size(); i++) {
             aliases.put(bidderIds.get(i), "Postor " + (i + 1));
         }
-
-        return history.map(bid -> new PublicBidResponse(
-                aliases.get(bid.getBidderId()),
-                bid.getAmount(),
-                bid.getPlacedAt()));
+        return aliases;
     }
 }
