@@ -9,6 +9,6 @@ defineProps({
 <template>
   <section>
     <h1>{{ titulo }}</h1>
-    <p class="subtitulo">Pantalla en construcción<span v-if="tarea"> ({{ tarea }})</span>.</p>
+    <p class="subtitulo">Esta función aún no está disponible.</p>
   </section>
 </template>

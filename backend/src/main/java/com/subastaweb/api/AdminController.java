@@ -4,7 +4,6 @@ package com.subastaweb.api;
 import com.subastaweb.api.dto.PendingAuctionResponse;
 import com.subastaweb.api.dto.ModerationRequest;
 import com.subastaweb.application.AuctionService;
-import com.subastaweb.domain.Auction;
 import com.subastaweb.security.SessionUser;
 import java.util.List;
 import java.util.Map;
@@ -40,10 +39,7 @@ public class AdminController {
             @RequestParam(required = false) Long categoryId) {
 
         List<PendingAuctionResponse> response = auctionService
-                .getPendingAuctions(title, categoryId)
-                .stream()
-                .map(PendingAuctionResponse::from)
-                .toList();
+                .pendingResponses(title, categoryId);
 
         return ResponseEntity.ok(response);
     }
@@ -54,7 +50,7 @@ public class AdminController {
         @RequestBody ModerationRequest request,
         @AuthenticationPrincipal SessionUser user) {
 
-    Auction reviewed = auctionService.reviewAuction(
+    PendingAuctionResponse reviewed = auctionService.reviewResponse(
             id,
             user.id(),
             request.decision(),
@@ -63,6 +59,6 @@ public class AdminController {
             request.contentVersion()
     );
 
-    return ResponseEntity.ok(PendingAuctionResponse.from(reviewed));
+    return ResponseEntity.ok(reviewed);
     }
 }

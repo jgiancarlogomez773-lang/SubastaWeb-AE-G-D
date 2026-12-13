@@ -10,6 +10,7 @@ import java.time.Instant;
  */
 public record PublicAuctionDetail(
         Long id,
+        String imageUrl,
         String title,
         String description,
         CategoryResponse category,
@@ -43,6 +44,7 @@ public record PublicAuctionDetail(
 
         return new PublicAuctionDetail(
                 auction.getId(),
+                "/api/v1/auctions/" + auction.getId() + "/image",
                 auction.getTitle(),
                 auction.getDescription(),
                 CategoryResponse.from(auction.getCategory()),

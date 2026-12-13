@@ -12,8 +12,7 @@ const rutas = [
   {
     path: '/subastas/:id',
     name: 'detalle-subasta',
-    component: PantallaPendiente,
-    props: { titulo: 'Detalle de la subasta', tarea: 'Sprint 2' },
+    component: () => import('../views/DetalleSubastaView.vue'),
   },
   {
     path: '/subastas/:id/resultado',
@@ -31,9 +30,8 @@ const rutas = [
   {
     path: '/mis-subastas',
     name: 'mis-subastas',
-    component: PantallaPendiente,
-    props: { titulo: 'Mis subastas', tarea: 'Sprint 2' },
-    meta: { requiereSesion: true },
+    component: () => import('../views/MisSubastasView.vue'),
+    meta: { requiereSesion: true, rol: 'USER' },
   },
   {
     path: '/mis-ofertas',
@@ -52,8 +50,7 @@ const rutas = [
   {
     path: '/admin',
     name: 'admin',
-    component: PantallaPendiente,
-    props: { titulo: 'Bandeja de revisión', tarea: 'Sprint 2' },
+    component: () => import('../views/BandejaAdminView.vue'),
     meta: { requiereSesion: true, rol: 'ADMIN' },
   },
   { path: '/403', name: 'prohibido', component: () => import('../views/ProhibidoView.vue') },

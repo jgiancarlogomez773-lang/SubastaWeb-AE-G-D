@@ -213,10 +213,36 @@ public class AuctionService {
         auctionImages.save(new AuctionImage(
                 auction, storedName, imageType.mimeType(), cmd.image().length));
 
+        statusEvents.save(new AuctionStatusEvent(auction, seller,
+                AuctionEventType.ENVIADA, null, auction.getStatus(), Instant.now(), null));
         return auction;
     }
 
     /** T2-09: mis subastas por sesión. */
+    @Transactional(readOnly = true)
+    public List<com.subastaweb.api.dto.AuctionResponse> findMineResponses(Long sellerId) {
+        return findMine(sellerId).stream()
+                .map(auction -> {
+                    String reason = null;
+
+                    if (auction.getStatus() == AuctionStatus.RECHAZADA) {
+                        reason = moderationReviews
+                                .findByAuctionIdOrderByReviewRoundAsc(auction.getId())
+                                .stream()
+                                .filter(review -> review.getReviewRound() == auction.getReviewRound())
+                                .filter(review -> review.getReviewedVersion() == auction.getRejectedContentVersion())
+                                .filter(review -> review.getDecision() == ModerationDecision.RECHAZAR)
+                                .map(ModerationReview::getReason)
+                                .filter(java.util.Objects::nonNull)
+                                .findFirst()
+                                .orElse(null);
+                    }
+
+                    return com.subastaweb.api.dto.AuctionResponse.from(auction, reason);
+                })
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public List<Auction> findMine(Long sellerId) {
         if (sellerId == null || !users.existsById(sellerId)) {
@@ -295,7 +321,7 @@ public class AuctionService {
         if (actorId == null || !users.existsById(actorId)) {
             throw new DomainException(ErrorCode.AUTH_REQUIRED, "Sesion no valida.");
         }
-        Auction auction = auctions.findById(auctionId)
+        Auction auction = auctions.findByIdForUpdate(auctionId)
                 .orElseThrow(() -> new DomainException(ErrorCode.AUCTION_NOT_PUBLIC, "La subasta no existe."));
 
         if (!auction.getSeller().getId().equals(actorId)) {
@@ -336,7 +362,7 @@ public class AuctionService {
         if (actorId == null || !users.existsById(actorId)) {
             throw new DomainException(ErrorCode.AUTH_REQUIRED, "Sesion no valida.");
         }
-        Auction auction = auctions.findById(auctionId)
+        Auction auction = auctions.findByIdForUpdate(auctionId)
                 .orElseThrow(() -> new DomainException(ErrorCode.AUCTION_NOT_PUBLIC, "La subasta no existe."));
 
         if (!auction.getSeller().getId().equals(actorId)) {
@@ -355,7 +381,32 @@ public class AuctionService {
                     "Debe realizar cambios antes de reenviar la subasta.");
         }
 
+        AuctionStatus previousStatus = auction.getStatus();
         auction.markResubmitted();
-        return auctions.save(auction);
+        Auction saved = auctions.save(auction);
+        statusEvents.save(new AuctionStatusEvent(saved, saved.getSeller(),
+                AuctionEventType.REENVIADA, previousStatus, saved.getStatus(), Instant.now(), null));
+        return saved;
+    }
+    @Transactional
+    public com.subastaweb.api.dto.AuctionResponse patchRejectedResponse(Long actorId, Long id, UpdateAuctionCommand cmd) {
+        return com.subastaweb.api.dto.AuctionResponse.from(patchRejected(actorId, id, cmd));
+    }
+
+    @Transactional
+    public com.subastaweb.api.dto.AuctionResponse resubmitResponse(Long actorId, Long id, Integer version) {
+        return com.subastaweb.api.dto.AuctionResponse.from(resubmit(actorId, id, version));
+    }
+
+    @Transactional(readOnly = true)
+    public List<com.subastaweb.api.dto.PendingAuctionResponse> pendingResponses(String title, Long categoryId) {
+        return getPendingAuctions(title, categoryId).stream()
+                .map(com.subastaweb.api.dto.PendingAuctionResponse::from).toList();
+    }
+
+    @Transactional
+    public com.subastaweb.api.dto.PendingAuctionResponse reviewResponse(Long id, Long reviewerId,
+            ModerationDecision decision, String reason, Integer round, Integer version) {
+        return com.subastaweb.api.dto.PendingAuctionResponse.from(reviewAuction(id, reviewerId, decision, reason, round, version));
     }
 }

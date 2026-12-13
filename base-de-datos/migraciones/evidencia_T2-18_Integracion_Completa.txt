@@ -1,0 +1,341 @@
+EVIDENCIA COMPLEMENTARIA T2-18
+Integracion funcional y estabilizacion del Sprint 2
+Fecha: 2026-12-12
+Rama: integracion/recuperacion-sprint-2
+
+==================================================
+1. ANTECEDENTES
+==================================================
+
+Se conserva la evidencia original de Tolo-33 (D08):
+base-de-datos/migraciones/evidencia_T2-18.txt
+
+La evidencia original registra 20 de 20 verificaciones
+SQL exitosas y detecta la ausencia de los eventos
+ENVIADA y REENVIADA en el backend.
+
+Esta evidencia complementa las pruebas anteriores
+mediante la integracion real del frontend, backend
+y PostgreSQL.
+
+==================================================
+2. ENTORNO DE PRUEBAS
+==================================================
+
+Java: 17
+Spring Boot: 3.3.5
+PostgreSQL: 16.16
+Base de datos: subastaweb_integracion
+Migraciones Flyway: V1-V6 validadas
+Backend: localhost:8080
+Frontend: localhost:5173
+Modo frontend: API real, sin datos mock
+
+Se integra el trabajo frontend existente, conservando
+el historial y la autoria de sus commits.
+
+==================================================
+3. CORRECCIONES DE INTEGRACION
+==================================================
+
+BLOQUE 1 - Moderacion y reenvio
+
+- Correccion del flujo de solicitudes rechazadas.
+- Control de versiones de contenido.
+- Eliminacion de la restriccion artificial de rondas.
+- Conservacion de la imagen durante la edicion.
+- Control de concurrencia en operaciones de revision.
+- Validacion de cambios antes del reenvio.
+
+BLOQUE 2 - Integracion visual y API
+
+- Visualizacion de imagenes reales en el catalogo.
+- Visualizacion de imagenes en el detalle publico.
+- Visualizacion de imagenes en Mis subastas.
+- Visualizacion de imagenes en la revision ADMIN.
+- Presentacion de la categoria real de la solicitud.
+- Presentacion del vendedor real en ADMIN.
+- Correccion del error de inicializacion diferida
+  durante la respuesta del reenvio.
+- Verificacion de privacidad de solicitudes.
+
+BLOQUE 3 - Auditoria
+
+- Registro del evento ENVIADA.
+- Registro del evento REENVIADA.
+- Conservacion de los eventos RECHAZADA y APROBADA.
+- Pruebas automatizadas del flujo y su auditoria.
+- Verificacion de persistencia en PostgreSQL.
+
+BLOQUE 4 - Autenticacion
+
+- Alineacion de validaciones del frontend.
+- Control de longitud de contrasenas.
+- Visualizacion opcional de contrasenas.
+- Prevencion de envios duplicados del login.
+- Actualizacion del estado de sesion.
+- Pruebas adicionales de registro y autenticacion.
+- Recuperacion de dos cuentas locales de prueba.
+- Verificacion de un nuevo registro.
+- Autenticacion correcta despues del reinicio.
+
+==================================================
+4. PRUEBAS FUNCIONALES EN NAVEGADOR
+==================================================
+
+Subastas utilizadas:
+
+ID 1 - Reloj de prueba
+Categoria: Otros
+Precio inicial: 50000
+Duracion: 24 horas
+
+ID 2 - Audifonos de prueba
+Categoria: Electronica
+Precio inicial: 80000
+Duracion: 24 horas
+
+ID 3 - Teclado de prueba
+Categoria: Electronica
+Precio inicial: 60000
+Duracion: 24 horas
+
+Flujo verificado:
+
+- Creacion de solicitud.
+- Estado PENDIENTE_REVISION.
+- Visualizacion en Mis subastas.
+- Revision mediante cuenta ADMIN.
+- Rechazo con motivo.
+- Visualizacion del motivo por el vendedor.
+- Edicion del contenido rechazado.
+- Bloqueo de reenvio sin cambios desde el frontend.
+- Reenvio con contenido corregido.
+- Incremento de ronda y version.
+- Aprobacion mediante ADMIN.
+- Publicacion en el catalogo.
+- Visualizacion de imagenes reales.
+
+Resultado final de las tres subastas:
+
+Estado: ACTIVA
+review_round: 2
+content_version: 2
+rejected_content_version: 1
+duration_hours: 24
+
+==================================================
+5. PRIVACIDAD Y CONTROL DE ACCESO
+==================================================
+
+Se verifico que una solicitud privada no aparece
+en el catalogo publico.
+
+Pruebas directas de API:
+
+- Detalle privado sin autenticacion: HTTP 404.
+- Imagen privada sin autenticacion: HTTP 404.
+- Imagen de subasta publica: HTTP 200.
+
+Pruebas con compradores autenticados:
+
+- Solicitud privada: AUCTION_NOT_PUBLIC.
+- Imagen privada: AUCTION_NOT_PUBLIC.
+- Acceso a bandeja ADMIN: FORBIDDEN.
+
+Los codigos HTTP de estas ultimas comprobaciones
+autenticadas no se registraron individualmente;
+se conservaron las respuestas de error.
+
+==================================================
+6. AUDITORIA REAL EN POSTGRESQL
+==================================================
+
+Subasta ID 3 - Teclado de prueba
+
+Eventos registrados:
+
+ENVIADA
+2026-12-12 21:05:10.045262 -05
+NULL -> PENDIENTE_REVISION
+
+RECHAZADA
+2026-12-12 21:06:19.734943 -05
+PENDIENTE_REVISION -> RECHAZADA
+
+REENVIADA
+2026-12-12 21:07:34.962496 -05
+RECHAZADA -> PENDIENTE_REVISION
+
+APROBADA
+2026-12-12 21:09:16.701152 -05
+PENDIENTE_REVISION -> ACTIVA
+
+Historial de moderation_reviews:
+
+Ronda 1 - Version 1 - RECHAZAR
+Ronda 2 - Version 2 - APROBAR
+
+Total de decisiones: 2
+Total de eventos: 4
+Duplicados observados: 0
+
+Estado final: ACTIVA
+Ronda: 2
+Version: 2
+Version rechazada: 1
+
+approved_at: 2026-12-12 21:09:16.701152 -05
+starts_at:   2026-12-12 21:09:16.701152 -05
+ends_at:     2026-12-13 21:09:16.701152 -05
+
+Duracion verificada: 24 horas.
+
+Se confirma la correccion de las dos observaciones
+de auditoria registradas en la evidencia original
+de T2-18.
+
+No se modificaron ni reconstruyeron artificialmente
+los eventos historicos de las subastas 1 y 2,
+creadas antes de aplicar esta correccion.
+
+==================================================
+7. AUTENTICACION Y PERSISTENCIA
+==================================================
+
+Se detecto que las contrasenas proporcionadas para
+dos compradores no coincidían con los hashes BCrypt
+almacenados en la base de datos local de integracion.
+
+Se recuperaron exclusivamente las dos cuentas
+afectadas mediante una actualizacion controlada
+de sus hashes en la base de datos de pruebas.
+
+No se modifico el esquema de usuarios.
+
+Se verifico el acceso mediante navegador y API:
+
+Comprador 1 - ID 3: OK
+Comprador 2 - ID 4: OK
+Comprador 3 - ID 5: OK
+Usuario de regresion - ID 6: OK
+
+Se reinicio el backend:
+
+Proceso anterior: PID 30556
+Proceso nuevo: PID 28388
+Migraciones validadas: 6
+Tiempo de arranque: 4.202 segundos
+
+Resultado de autenticacion despues del reinicio:
+
+Comprador 1 - ID 3: OK
+Comprador 2 - ID 4: OK
+Comprador 3 - ID 5: OK
+Usuario de regresion - ID 6: OK
+
+Resultado: 4 de 4 cuentas autenticadas correctamente.
+
+No se incluyen contrasenas ni hashes en la evidencia.
+
+==================================================
+8. PRUEBAS AUTOMATIZADAS
+==================================================
+
+Backend:
+
+Comando: mvn test
+Pruebas ejecutadas: 100
+Fallos: 0
+Errores: 0
+Omitidas: 0
+Resultado: BUILD SUCCESS
+Tiempo: 23.110 segundos
+
+Entorno automatizado: H2.
+Las verificaciones PostgreSQL se realizaron
+adicionalmente sobre la base de integracion real.
+
+Frontend:
+
+Comando: npm test
+Pruebas ejecutadas: 29
+Pruebas exitosas: 29
+Fallos: 0
+
+Compilacion:
+
+Comando: npm run build
+Resultado: exitoso
+
+TOTAL DE PRUEBAS AUTOMATIZADAS ACTUALES: 129
+TOTAL EXITOSAS: 129
+
+Las 20 verificaciones SQL de la evidencia original
+son antecedentes independientes y no se contabilizan
+dentro de estas 129 pruebas.
+
+==================================================
+9. EVIDENCIAS GRAFICAS DE REFERENCIA
+==================================================
+
+Integracion_S2_Bloque2_Aprobacion_Ronda2.png
+Integracion_S2_Bloque2_Catalogo_Final.png
+Integracion_S2_Bloque3_Envio_Solicitud.png
+Integracion_S2_Bloque3_Rechazo_Ronda1.png
+Integracion_S2_Bloque3_Reenvio_Ronda2.png
+Integracion_S2_Bloque3_Revision_Ronda2.png
+Integracion_S2_Bloque3_Aprobacion_Ronda2.png
+Integracion_S2_Bloque3_PostgreSQL_Auditoria_Completa.png
+Integracion_S2_Bloque3_PostgreSQL_Estado_Final.png
+Integracion_S2_Bloque3_PostgreSQL_Historial_Moderacion.png
+Integracion_S2_Bloque4_Pruebas_Backend.png
+Integracion_S2_Bloque4_Pruebas_Frontend.png
+Integracion_S2_Bloque4_Registro_Corregido.png
+Integracion_S2_Bloque4_Persistencia_Final.png
+
+Nombres de referencia propuestos durante las pruebas.
+La disponibilidad de las capturas debe verificarse
+antes de adjuntarlas al Pull Request.
+
+==================================================
+10. LIMITACIONES Y PENDIENTES
+==================================================
+
+- La sustitucion de imagenes durante la edicion
+  de solicitudes rechazadas requiere aclaracion
+  contractual o implementacion adicional.
+
+- Se conserva la imagen original durante la edicion.
+
+- No se pudo determinar la causa historica exacta
+  de la discrepancia de contrasenas de dos cuentas.
+
+- Las cuentas afectadas fueron recuperadas y las
+  pruebas posteriores fueron satisfactorias.
+
+- No se afirma que la causa historica haya sido
+  eliminada definitivamente.
+
+- Las funcionalidades de pujas y resultado final
+  pertenecen a la integracion de los Sprint 3 y 4.
+
+- Esta evidencia no sustituye la revision del PR,
+  la aceptacion del PO ni el cierre formal de tareas.
+
+==================================================
+11. CONCLUSION
+==================================================
+
+El flujo principal de moderacion del Sprint 2 fue
+verificado mediante navegador, API y PostgreSQL.
+
+Se corrigieron las observaciones de auditoria
+identificadas en la evidencia original de T2-18.
+
+Las 129 pruebas automatizadas finalizaron
+satisfactoriamente y la compilacion fue exitosa.
+
+Resultado: integracion funcional verificada para
+los escenarios ejecutados, con las limitaciones
+documentadas y pendiente de revision formal.

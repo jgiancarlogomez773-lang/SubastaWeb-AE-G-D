@@ -1,5 +1,5 @@
-// Validaciones de "Publicar artículo", alineadas con CreateAuctionForm y AuctionRules del backend
-// y con las reglas RN-07 y RN-15 de contratos/sprint-1.md.
+// Validaciones de "Publicar artículo" y "Editar/Reenviar rechazada",
+// alineadas con CreateAuctionForm, AuctionRules y el contrato del Sprint 2.
 export const PRECIO_MINIMO = 1000
 export const PRECIO_MAXIMO = 1_000_000_000
 export const DURACIONES = [24, 48, 72]
@@ -13,7 +13,10 @@ export function validarImagen(archivo) {
   return ''
 }
 
-export function validarSolicitud({ title, description, categoryId, startingPrice, durationHours, image }) {
+export function validarSolicitud(
+  { title, description, categoryId, startingPrice, durationHours, image },
+  { imagenOpcional = false } = {}
+) {
   const errores = {}
   const titulo = (title || '').trim()
   const descripcion = (description || '').trim()
@@ -34,8 +37,10 @@ export function validarSolicitud({ title, description, categoryId, startingPrice
 
   if (!DURACIONES.includes(Number(durationHours))) errores.durationHours = 'Elige una duración de 24, 48 o 72 horas.'
 
-  const errorImagen = validarImagen(image)
-  if (errorImagen) errores.image = errorImagen
+  if (!imagenOpcional || image) {
+    const errorImagen = validarImagen(image)
+    if (errorImagen) errores.image = errorImagen
+  }
 
   return errores
 }

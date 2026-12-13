@@ -98,9 +98,7 @@ public class AuctionController {
         if (user == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        List<AuctionResponse> mine = auctionService.findMine(user.id()).stream()
-                .map(AuctionResponse::from)
-                .toList();
+        List<AuctionResponse> mine = auctionService.findMineResponses(user.id());
         return ResponseEntity.ok(mine);
     }
 
@@ -111,13 +109,13 @@ public class AuctionController {
         if (user == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        Auction updated = auctionService.patchRejected(user.id(), id, new UpdateAuctionCommand(
+        AuctionResponse updated = auctionService.patchRejectedResponse(user.id(), id, new UpdateAuctionCommand(
                 body.title(),
                 body.description(),
                 body.categoryId(),
                 body.startingPrice(),
                 body.durationHours()));
-        return ResponseEntity.ok(AuctionResponse.from(updated));
+        return ResponseEntity.ok(updated);
     }
 
     @PostMapping("/{id}/resubmit")
@@ -127,7 +125,7 @@ public class AuctionController {
         if (user == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        Auction resubmitted = auctionService.resubmit(user.id(), id, contentVersion);
-        return ResponseEntity.ok(AuctionResponse.from(resubmitted));
+        AuctionResponse resubmitted = auctionService.resubmitResponse(user.id(), id, contentVersion);
+        return ResponseEntity.ok(resubmitted);
     }
 }

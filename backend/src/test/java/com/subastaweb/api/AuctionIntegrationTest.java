@@ -1,6 +1,8 @@
 package com.subastaweb.api;
 
 import com.subastaweb.domain.AuctionStatusEvent;
+import com.subastaweb.domain.AuctionEventType;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import com.subastaweb.persistence.AuctionStatusEventRepository;
 import com.subastaweb.persistence.ModerationReviewRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -692,7 +694,8 @@ class AuctionIntegrationTest extends IntegrationTestBase {
 
                         assertThat(statusEvents
                                         .findByAuctionIdOrderByOccurredAtAscIdAsc(auction.getId()))
-                                        .hasSize(1);
+                                        .extracting(AuctionStatusEvent::getEventType)
+                                        .containsExactly(AuctionEventType.ENVIADA, AuctionEventType.APROBADA);
 
                 } finally {
                         executor.shutdownNow();
@@ -895,7 +898,45 @@ class AuctionIntegrationTest extends IntegrationTestBase {
                                 auction.getId())).isEmpty();
 
                 assertThat(statusEvents.findByAuctionIdOrderByOccurredAtAscIdAsc(
-                                auction.getId())).isEmpty();
+                                auction.getId())).extracting(AuctionStatusEvent::getEventType)
+                                .containsExactly(AuctionEventType.ENVIADA);
+        }
+
+        @Test
+        void fullLifecycleRecordsEventsAndRejectsInvalidResubmission() throws Exception {
+                MockHttpSession seller = userSession();
+                postAuction(seller, png(), "50000", firstCategoryId()).andExpect(status().isCreated());
+                Long id = auctions.findAll().get(0).getId();
+                var admin = createUser("admin.lifecycle@example.test", PASSWORD, Role.ADMIN);
+                MockHttpSession adminSession = login("admin.lifecycle@example.test", PASSWORD);
+                createUser("other.lifecycle@example.test", PASSWORD, Role.USER);
+                MockHttpSession other = login("other.lifecycle@example.test", PASSWORD);
+                String url = "/api/v1/auctions/" + id;
+                mvc.perform(get(url + "/image")).andExpect(status().isNotFound());
+                mvc.perform(get(url + "/image").session(other)).andExpect(status().isNotFound());
+                mvc.perform(get(url + "/image").session(seller)).andExpect(status().isOk());
+                mvc.perform(get(url + "/image").session(adminSession)).andExpect(status().isOk());
+                auctionService.reviewAuction(id, admin.getId(), ModerationDecision.RECHAZAR,
+                        "Debe mejorar la descripcion.", 1, 1);
+                mvc.perform(post(url + "/resubmit").session(seller).param("contentVersion", "1"))
+                        .andExpect(status().isConflict());
+                assertThat(statusEvents.findByAuctionIdOrderByOccurredAtAscIdAsc(id))
+                        .extracting(AuctionStatusEvent::getEventType)
+                        .containsExactly(AuctionEventType.ENVIADA, AuctionEventType.RECHAZADA);
+                mvc.perform(patch(url).session(seller).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"description\":\"Reloj revisado con correa nueva y funcionamiento comprobado.\"}"))
+                        .andExpect(status().isOk());
+                mvc.perform(post(url + "/resubmit").session(seller).param("contentVersion", "2"))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.reviewRound").value(2))
+                        .andExpect(jsonPath("$.contentVersion").value(2));
+                mvc.perform(post(url + "/resubmit").session(seller).param("contentVersion", "2"))
+                        .andExpect(status().isConflict());
+                auctionService.reviewAuction(id, admin.getId(), ModerationDecision.APROBAR, null, 2, 2);
+                mvc.perform(get(url + "/image")).andExpect(status().isOk());
+                assertThat(statusEvents.findByAuctionIdOrderByOccurredAtAscIdAsc(id))
+                        .extracting(AuctionStatusEvent::getEventType)
+                        .containsExactly(AuctionEventType.ENVIADA, AuctionEventType.RECHAZADA,
+                                AuctionEventType.REENVIADA, AuctionEventType.APROBADA);
         }
 
 }

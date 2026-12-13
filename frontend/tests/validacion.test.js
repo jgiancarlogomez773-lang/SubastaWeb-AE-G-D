@@ -30,3 +30,14 @@ test('erroresDeServidor mapea details del 422', () => {
   assert.deepEqual(e, { email: 'mal', password: 'corta' })
   assert.deepEqual(erroresDeServidor(undefined), {})
 })
+
+test('límites reales de registro y BCrypt UTF-8', () => {
+  for (const password of ['a'.repeat(72), 'é'.repeat(36), 'Comprador2026!']) {
+    assert.deepEqual(validarRegistro({ ...valido, password, confirmacion: password }), {})
+  }
+  for (const password of ['a'.repeat(73), 'é'.repeat(37), ' '.repeat(8)]) {
+    assert.ok(validarRegistro({ ...valido, password, confirmacion: password }).password)
+  }
+  assert.ok(validarRegistro({ ...valido, fullName: 'a' }).fullName)
+  assert.ok(validarRegistro({ ...valido, fullName: 'a'.repeat(101) }).fullName)
+})
