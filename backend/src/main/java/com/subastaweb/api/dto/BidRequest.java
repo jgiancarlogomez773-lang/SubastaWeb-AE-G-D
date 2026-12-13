@@ -1,17 +1,33 @@
 package com.subastaweb.api.dto;
 
-import jakarta.validation.constraints.Digits;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
-import java.math.BigDecimal;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.subastaweb.domain.DomainException;
+import com.subastaweb.domain.ErrorCode;
 
 /**
- * T3-09: cuerpo de POST /auctions/{id}/bids. BigDecimal para rechazar decimales en lugar de
- * truncarlos; el límite de 14 dígitos es el de la columna NUMERIC(14,0).
+ * T3-09: cuerpo de POST /auctions/{id}/bids.
+ * Valida el tipo JSON sin coercion de cadenas ni truncamiento de decimales.
  */
-public record BidRequest(
-        @NotNull(message = "El monto es obligatorio.")
-        @Positive(message = "El monto debe ser mayor que cero.")
-        @Digits(integer = 14, fraction = 0, message = "El monto debe ser un número entero en COP.")
-        BigDecimal amount) {
+public record BidRequest(JsonNode amount) {
+
+    private static final long MAX_AMOUNT = 99_999_999_999_999L;
+
+    public long validatedAmount() {
+        if (amount == null || !amount.isIntegralNumber()
+                || !amount.canConvertToLong()) {
+            throw new DomainException(
+                    ErrorCode.VALIDATION_ERROR,
+                    "Se requiere un importe entero en COP.");
+        }
+
+        long value = amount.longValue();
+
+        if (value <= 0 || value > MAX_AMOUNT) {
+            throw new DomainException(
+                    ErrorCode.VALIDATION_ERROR,
+                    "El monto debe ser positivo y tener como maximo 14 digitos.");
+        }
+
+        return value;
+    }
 }

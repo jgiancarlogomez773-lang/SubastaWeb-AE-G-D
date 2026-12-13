@@ -4,7 +4,6 @@ import com.subastaweb.api.dto.BidRequest;
 import com.subastaweb.api.dto.BidResponse;
 import com.subastaweb.application.BidService;
 import com.subastaweb.security.SessionUser;
-import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,12 +23,13 @@ public class BidController {
         this.bidService = bidService;
     }
 
-    /** HU-10: crear una puja (solo USER; las reglas están en BidService). */
+    /** HU-10: crear una puja (solo USER; las reglas estan en BidService). */
     @PostMapping("/{id}/bids")
-    public ResponseEntity<BidResponse> place(@PathVariable Long id,
-            @Valid @RequestBody BidRequest request,
+    public ResponseEntity<BidResponse> place(
+            @PathVariable Long id,
+            @RequestBody BidRequest request,
             @AuthenticationPrincipal SessionUser user) {
-        var bid = bidService.place(id, user.id(), request.amount().longValueExact());
+        var bid = bidService.place(id, user.id(), request.validatedAmount());
         return ResponseEntity.status(HttpStatus.CREATED).body(BidResponse.from(bid));
     }
 }

@@ -6,7 +6,6 @@ import com.subastaweb.domain.DomainException;
 import com.subastaweb.domain.ErrorCode;
 import com.subastaweb.domain.FieldIssue;
 import com.subastaweb.persistence.AuctionRepository;
-import com.subastaweb.domain.AuctionRules;
 import com.subastaweb.domain.Bid;
 import com.subastaweb.persistence.BidRepository;
 import com.subastaweb.api.dto.AuctionResultResponse;
@@ -85,13 +84,13 @@ public class AuctionCatalogService {
                 .orElse(auction.getStartingPrice());
 
         long minNextBid = leadingBid.isPresent()
-                ? currentPrice + AuctionRules.MIN_BID_INCREMENT
+                ? currentPrice + auction.getMinIncrement()
                 : auction.getStartingPrice();
 
-        return new AuctionPrice(currentPrice, minNextBid);
+        return new AuctionPrice(currentPrice, minNextBid, leadingBid.isPresent());
     }
 
-    public record AuctionPrice(long currentPrice, long minNextBid) {
+    public record AuctionPrice(long currentPrice, long minNextBid, boolean hasBids) {
     }
 
     /** T3-12: historial público paginado, sin datos personales. */

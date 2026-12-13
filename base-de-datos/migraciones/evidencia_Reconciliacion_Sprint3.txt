@@ -1,0 +1,659 @@
+SUBASTAWEB | EVIDENCIA TÉCNICA DE RECONCILIACIÓN DEL SPRINT 3
+=============================================================
+13/12/2026 | HITO-S3 | HU-10 a HU-13 | T3-01 a T3-18
+Estado: 243/243 ejecuciones y controles funcionales aprobados.
+Merge en curso. Aceptación formal del Product Owner pendiente.
+Árbol probado: b55d4e6b72953daf4eee14ec84d0255d5dc98ee7
+
+1. CONTEXTO Y OBJETIVO
+----------------------
+Consolidar las contribuciones recuperadas de pujas, precio, historial,
+temporizador y cierre con la base que ya incluía el resultado público del
+PR121. Se trabajó en un worktree independiente para conservar las evidencias
+anteriores, los cambios locales del Sprint 4 y los servicios de demostración.
+Los laboratorios B y C utilizaron PostgreSQL temporal y datos sintéticos.
+Las secciones 5 a 10 corresponden a la reconciliación. La sección 15 identifica
+los antecedentes históricos y separa sus versiones de los resultados actuales.
+
+2. IDENTIFICACIÓN Y ALCANCE DE LA VERSIÓN
+----------------------------------------
+Worktree: SubastaWeb-S3-Reconciliacion
+Destino: integracion/reconciliacion-sprint-3
+HEAD: 294a7660694727177c0f6636a21b654cbcc95678 (merge de PR121)
+Origen: integracion/recuperacion-sprint-3
+MERGE_HEAD: f30f2bcfd2e679b5e802752e0d74e41ac0350b8f
+Árbol del índice probado: b55d4e6b72953daf4eee14ec84d0255d5dc98ee7
+
+La verificación manual informó 31 archivos preparados, conflictos resueltos y
+git diff --cached --check sin errores. La comparación de lectura del índice
+con el árbol indicado no mostró diferencias. No se finalizó el merge.
+La modificación local sin preparar de base-de-datos/pruebas/
+ejecutar_bloque_b_S3.ps1 queda fuera de ese árbol. El índice sí contiene
+la versión preparada del script. No se incorporó otra actualización de main.
+
+Se cotejaron los archivos versionados exportados con sus objetos Git. En B
+coincidieron 108/108 de backend (107 tras normalizar CRLF). En C coincidieron
+151/151 de backend y frontend (149 tras normalizar CRLF). La comparación
+cubre fuentes exportadas, no una reproducción binaria de compilados.
+Este informe es posterior a la validación. Añadirlo o cambiar el script
+produciría otro árbol. No se extienden automáticamente los resultados a él.
+
+3. RESOLUCIÓN DE CONFLICTOS Y DECISIONES
+---------------------------------------
+MERGE_MSG identifica tres conflictos bajo backend/src/ que se resolvieron
+en el índice. La revisión del resultado consolidado muestra lo siguiente.
+
+- main/java/com/subastaweb/api/BidController.java
+  POST /api/v1/auctions/{id}/bids toma el comprador de la sesión, valida
+  BidRequest y delega en BidService. Devuelve BidResponse con HTTP 201.
+- main/java/com/subastaweb/application/BidService.java
+  Comprueba el usuario, rol e importe. Obtiene la subasta con
+  findByIdForUpdate, toma la hora y verifica disponibilidad, vigencia y
+  propiedad. Consulta minNextBid en el servicio de catálogo bajo bloqueo,
+  compara el monto y persiste con saveAndFlush dentro de la transacción.
+  Traduce restricciones conocidas a errores de dominio. El precio mostrado
+  y la escritura comparten la regla del mínimo.
+- test/java/com/subastaweb/api/BidIntegrationTest.java
+  Conserva pruebas de mínimo, vistas públicas, permisos, importes, estados
+  privados y vencidos, sesión desactualizada, incremento configurado,
+  competencia entre importes y carrera entre puja tardía y cierre.
+
+BidSessionIntegrationTest complementa la cobertura de sesiones. BidServiceTest,
+BidConstraintTest y BidTriggerPostgresIT ejercitan reglas y restricciones.
+SecurityConfig distingue lectura pública y escritura autorizada. El frontend
+integra FormularioPuja.vue, pujas.js y estadoPujas.js en catálogo y detalle.
+Se conserva la ruta de resultado deshabilitada según la sección 12.
+
+4. COMPATIBILIDAD CON contratos/sprint-3.md
+------------------------------------------
+4.1 Reglas de negocio del apartado 5 del contrato, en su orden original.
+- RN-08: Primer bid >= precio inicial; siguientes >= mayor bid + COP 1.000.
+- RN-09: El propietario no puede ofertar por su propia publicación.
+- RN-10: No se admiten bids después de ends_at, incluso si el worker no ha cerrado.
+- RN-11: El control de monto y el insert deben ejecutarse bajo bloqueo de la fila auction.
+- RN-12: Cada puja válida es inmutable; no se eliminan bids en el MVP.
+- RN-13: Al cerrar, gana la mayor oferta aceptada; si no hubo pujas, NULL.
+- RN-14: El cierre es idempotente, aunque el job se ejecute varias veces.
+
+Evidencia por regla. B designa el bloque compuesto PostgreSQL y Cnn el
+control de navegadores de la sección 7. Los vínculos RN son una interpretación
+técnica por regla. El contrato vincula explícitamente las tareas a las HU.
+
+RN-08  BidSessionIntegrationTest verifica mínimo inicial y siguiente. B
+       contrasta líder y mínimo. C07 y C08 actualizan el mínimo visible.
+RN-09  Rechazo del vendedor en backend, cero autopujas SQL y C02.
+RN-10  rejectsBidAfterEndEvenIfClosingJobHasNotRun y tardías de B.
+RN-11  Comparación del mínimo e inserción bajo bloqueo en BidService.
+       B registra competencia HTTP y espera del cierre en pg_blocking_pids.
+RN-12  V5 define trg_bids_immutable BEFORE UPDATE OR DELETE OR TRUNCATE.
+       C comprobó su activación. No consta en estos registros una prueba
+       directa de cada operación de modificación o eliminación en el árbol.
+RN-13  B contrastó ganador y máximo, incluido cierre vacío. C18 sin ganador.
+RN-14  B ejecutó cierres dobles y repeticiones. C18 comprobó un evento
+       durante el cierre automático, sin simular una segunda ejecución.
+
+4.2 Contratos de datos
+Prefijo /api/v1, fechas ISO 8601 UTC e importes enteros COP. Ejemplo de
+solicitud de puja: {"amount":21000}. BidRequest exige un entero positivo
+de hasta 99.999.999.999.999 COP. Las comprobaciones de formato preceden
+a la comparación transaccional con el precio mínimo.
+
+GET /auctions/{id}/bids?page=0&size=12 es público. El contrato establece
+page desde 0, size de 1 a 50 y 12 por defecto. La respuesta paginada tiene
+items, page, size, totalItems y totalPages. Cada elemento de items contiene
+exclusivamente alias, amount y placedAt. El alias se asigna según la primera
+oferta del postor. Se presentan primero las ofertas más recientes.
+CatalogIntegrationTest comprueba metadatos y alias. C16 verificó las claves
+de cada elemento de las tres páginas y el contenido visible de la lista.
+
+4.3 Estados HTTP por método, recurso y fuente
+El apartado 3 del contrato enumera dos operaciones. Las demás consultas
+se describen como soporte de las historias o como funcionalidad de PR121.
+
+POST /auctions/{id}/bids (USER, ajeno a la venta)
+  Contrato: 201, 401, 403, 409, 422. Backend: sesión ausente (401),
+  ADMIN o propietario (403), conflicto o cierre (409), importe inválido
+  (422). También se prueba 404 para privadas o inexistentes conforme a la
+  convención general. Ese 404 no figura en la fila POST del apartado 3.
+  B registró 201 y 409 en las rondas. C registró tres POST, todos 201.
+  C01 a C03 y C05 bloquearon el envío. No produjeron errores HTTP de puja.
+GET /auctions/{id}/bids
+  Contrato: 200, 404, 422. CatalogIntegrationTest cubre historial público,
+  privado o desconocido y parámetros inválidos. C observó lecturas 200.
+  El bloqueo de red de C14 no constituye una respuesta del servidor.
+Otros recursos del Bloque C, según checks.txt
+  GET /auth/me: 6 respuestas 401.
+  GET /auctions/{id}/image: 12 respuestas 404. Subastas 2, 3, 4 y 5 con
+  4, 2, 4 y 2 respuestas respectivamente. Solo se sembró imagen para la 1.
+  GET /auctions/2: 2 respuestas 503 inducidas en C12 al releer el detalle.
+  Registro de los cinco usuarios sintéticos: cinco respuestas 201.
+Los 401 y 404 de C corresponden a lecturas de sesión e imágenes. Ninguno
+es un rechazo de POST /bids. El laboratorio no atribuye esos 503 al backend.
+
+5. RESULTADOS ACUMULADOS
+------------------------
+Grupo                       Aprobados / ejecutados   Fuente
+Backend H2                          141 / 141         19 XML Surefire
+Regresión PostgreSQL                 30 / 30          B/reg.log
+Bloque B compuesto                    1 / 1           B/http.log
+Frontend                             50 / 50          C/tests.log
+Navegadores                          21 / 21          ejecución/checks.txt
+Total                               243 / 243
+
+Son ejecuciones y controles acumulados. Pueden verificar las mismas reglas
+en distintos niveles y motores. No equivalen a 243 casos únicos independientes.
+Se cuenta una vez la matriz JUnit compuesta y una vez cada control C.
+Se excluyen los antecedentes y repeticiones de preparación, incluida la
+ejecución de AuctionClockIntegrationTest en C. El código global de C fue 1
+por la incidencia de limpieza documentada en el apartado 10.
+
+H2: backend/target/surefire-reports/TEST-*.xml suma 141 pruebas, 0 fallos,
+0 errores y 0 omitidas. Se observó jdbc:h2:mem:. No consta un manifiesto
+del árbol en cada XML. Incluye seguridad, catálogo, pujas, reloj y cierre.
+Regresión PostgreSQL: BidIntegrationTest 12, BidSessionIntegrationTest 12,
+BidTriggerPostgresIT 6. Sin fallos, errores ni omisiones. BUILD SUCCESS.
+BloqueBPostgresIT: 1 prueba en 28,61 s, sin fallos, errores ni omisiones.
+BUILD SUCCESS. Frontend: 50 aprobadas en 1185,9544 ms, cero fallos,
+canceladas u omitidas. C/tests.log es una repetición de preparación.
+Build frontend sin mocks de negocio, compilación registrada en 364 ms.
+
+6. BLOQUE B | CONCURRENCIA, CIERRE, INTEGRIDAD Y PLANES
+------------------------------------------------------
+Se usaron 20 sesiones independientes. Cada ronda reunió 20 intentos
+concurrentes. A aceptó 1 y rechazó 19. B y C aceptaron 4 y rechazaron 16
+cada una. Total concurrente: 60 solicitudes, 9 HTTP 201 y 51 HTTP 409
+BID_BELOW_MINIMUM. La oferta previa de 60.000 COP en C añade una fila
+fuera de esos 60 intentos. Las tres subastas sumaron 10 filas SQL.
+Se contrastaron persistencia, precio público y siguiente mínimo. El orden
+de adquisición del bloqueo puede alterar cuántas ofertas distintas entran.
+
+En los cuatro cierres dobles solo una operación cambió el estado por subasta.
+El cuarto caso no tenía ofertas y el ganador quedó NULL. La puja Java de
+55.500 COP fue previa al límite. El cierre esperó al commit de esa puja.
+Los ocho controles SQL se registraron antes y después de analizar los planes.
+
+Extractos literales de B/backend/target/bloque-b.txt en orden de origen.
+Se omiten las filas individuales de compradores. Se conservan ambos pases
+de integridad y la salida de los cuatro EXPLAIN (ANALYZE, BUFFERS).
+
+PostgreSQL 16.16 Flyway 1-6. HTTP loopback 54837
+20 sesiones independientes verificadas con /auth/me.
+A concurrentes 201=1 409=19 SQL=1 líder=50000 mínimo=51000
+Cierre doble [false, true] máximo=50000 evento único, repetición estable. Tardía comprador 2 COP 101000 409 AUCTION_CLOSED, SQL=0
+B concurrentes 201=4 409=16 SQL=4 líder=63500 mínimo=64500
+Cierre doble [true, false] máximo=63500 evento único, repetición estable. Tardía comprador 2 COP 114500 409 AUCTION_CLOSED, SQL=0
+C concurrentes 201=4 409=16 SQL=5 líder=70500 mínimo=71500
+Cierre doble [false, true] máximo=70500 evento único, repetición estable. Tardía comprador 2 COP 121500 409 AUCTION_CLOSED, SQL=0
+Cierre doble [true, false] máximo=0 evento único, repetición estable. Tardía comprador 2 COP 51000 409 AUCTION_CLOSED, SQL=0
+Puja Java 55500 antes del límite. Bloqueo observado por pg_blocking_pids, cierre tras commit, ganador correcto.
+Finalizadas con pujas válidas sin ganador = 0
+Ganador distinto del máximo válido = 0
+Ganador ajeno = 0
+Sin fecha de cierre = 0
+Tardías = 0
+Autopujas = 0
+Eventos de cierre duplicados o ausentes = 0
+Incrementos incompatibles o duplicados = 0
+select id,amount,auction_id,bidder_id,placed_at from bids where auction_id=? and placed_at<? order by amount desc,placed_at asc,id asc limit 1
+Limit  (cost=0.29..0.37 rows=1 width=38) (actual time=0.009..0.010 rows=1 loops=1)
+  Buffers: shared hit=3
+  ->  Index Scan using ix_bids_rank on bids  (cost=0.29..1656.14 rows=19998 width=38) (actual time=0.009..0.009 rows=1 loops=1)
+        Index Cond: ((auction_id = '6'::bigint) AND (placed_at < '2026-12-13 13:55:04.561531-05'::timestamp with time zone))
+        Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=47
+Planning Time: 0.980 ms
+Execution Time: 0.018 ms
+select id,amount,auction_id,bidder_id,placed_at from bids where auction_id=? and placed_at<? order by placed_at desc,id desc limit 12 offset 12
+Limit  (cost=1025.64..1025.67 rows=12 width=38) (actual time=5.032..5.034 rows=12 loops=1)
+  Buffers: shared hit=167
+  ->  Sort  (cost=1025.61..1075.60 rows=19998 width=38) (actual time=5.031..5.032 rows=24 loops=1)
+        Sort Key: placed_at DESC, id DESC
+        Sort Method: top-N heapsort  Memory: 28kB
+        Buffers: shared hit=167
+        ->  Seq Scan on bids  (cost=0.00..467.16 rows=19998 width=38) (actual time=0.008..1.982 rows=20000 loops=1)
+              Filter: ((placed_at < '2026-12-13 13:55:04.561531-05'::timestamp with time zone) AND (auction_id = '6'::bigint))
+              Rows Removed by Filter: 11
+              Buffers: shared hit=167
+Planning:
+  Buffers: shared hit=9
+Planning Time: 0.076 ms
+Execution Time: 5.042 ms
+select count(id) from bids where auction_id=? and placed_at<?
+Aggregate  (cost=517.16..517.17 rows=1 width=8) (actual time=2.180..2.180 rows=1 loops=1)
+  Buffers: shared hit=167
+  ->  Seq Scan on bids  (cost=0.00..467.16 rows=19998 width=8) (actual time=0.007..1.487 rows=20000 loops=1)
+        Filter: ((placed_at < '2026-12-13 13:55:04.561531-05'::timestamp with time zone) AND (auction_id = '6'::bigint))
+        Rows Removed by Filter: 11
+        Buffers: shared hit=167
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.068 ms
+Execution Time: 2.189 ms
+select bidder_id from bids where auction_id=? and placed_at<? group by bidder_id order by min(placed_at),min(id)
+Sort  (cost=617.78..617.83 rows=20 width=24) (actual time=3.533..3.534 rows=20 loops=1)
+  Sort Key: (min(placed_at)), (min(id))
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=167
+  ->  HashAggregate  (cost=617.15..617.35 rows=20 width=24) (actual time=3.525..3.527 rows=20 loops=1)
+        Group Key: bidder_id
+        Batches: 1  Memory Usage: 24kB
+        Buffers: shared hit=167
+        ->  Seq Scan on bids  (cost=0.00..467.16 rows=19998 width=24) (actual time=0.008..1.505 rows=20000 loops=1)
+              Filter: ((placed_at < '2026-12-13 13:55:04.561531-05'::timestamp with time zone) AND (auction_id = '6'::bigint))
+              Rows Removed by Filter: 11
+              Buffers: shared hit=167
+Planning:
+  Buffers: shared hit=3
+Planning Time: 0.073 ms
+Execution Time: 3.549 ms
+Finalizadas con pujas válidas sin ganador = 0
+Ganador distinto del máximo válido = 0
+Ganador ajeno = 0
+Sin fecha de cierre = 0
+Tardías = 0
+Autopujas = 0
+Eventos de cierre duplicados o ausentes = 0
+Incrementos incompatibles o duplicados = 0
+
+BloqueBPostgresIT generó 20.000 ofertas sintéticas para los planes.
+Líder: ix_bids_rank, 0,018 ms. Historial: lectura secuencial y ordenación
+top-N, 5,042 ms. Conteo: lectura secuencial y agregado, 2,189 ms. Alias:
+lectura secuencial, HashAggregate y ordenación, 3,549 ms. Son observaciones
+de esta muestra local. No acreditan capacidad o tiempos de producción.
+
+7. BLOQUE C | ENTORNO Y MATRIZ INDIVIDUAL
+----------------------------------------
+Chrome 158.0.8127.108 y Edge 159.0.4402.55, perfiles independientes,
+escritorio 1366 x 900 y móvil emulado 360 x 800. PostgreSQL 16.16 temporal
+en 127.0.0.1 con SCRAM-SHA-256 y Flyway V1 a V6. Backend Java real.
+LabGuard verificó el origen de datos, almacenamiento propio y scheduler
+real de 30000 ms. El servidor Node sirvió el build y reenvió las consultas
+API. Se indujeron errores de comunicación para ensayar recuperación.
+
+Semilla de checks.txt: 5|5|27|2 (usuarios, subastas, pujas, triggers activos).
+Incluye propietario, tres compradores y ADMIN, una imagen local, una subasta
+ya finalizada sin ofertas, otra activa vacía y un historial paginado.
+
+Control                    Estado     ms   Observación
+C01 visitante            APROBADO   1804   Cero POST
+C02 propietario          APROBADO   2016   Autopuja bloqueada
+C03 admin                APROBADO   1862   Rol restringido
+C04 imagen               APROBADO   1255   Imagen de 640 px
+C05 invalidos            APROBADO    641   Entradas inválidas
+C06 teclado              APROBADO    657   Foco y etiquetas
+C07 polling              APROBADO   9089   Actualización entre navegadores
+C08 canal                APROBADO   1203   Un evento entre pestañas
+C09 catalogo             APROBADO   1432   Precio líder
+C10 propiedad-reintento  APROBADO    801   Reintento de propiedad
+C11 vacia-activa         APROBADO    848   Vacío activo
+C12 recibo               APROBADO   2166   Recibo tras fallo de lectura
+C13 vacia-final          APROBADO    505   Vacío finalizado
+C14 error-historial      APROBADO    562   Error diferenciado
+C15 paginacion           APROBADO   2208   27 ofertas en tres páginas
+C16 privacidad           APROBADO    271   Campos públicos
+C17 contador             APROBADO  15997   Cuenta hasta cero
+C18 cierre-db            APROBADO   7857   Cierre y evento único
+C19 cierre-ui            APROBADO    278   Sin recarga
+C20 S4                   APROBADO    282   Sin exposición de resultado
+C21 integridad           APROBADO    654   Integridad SQL
+
+8. BLOQUE C | RESULTADOS HTTP, INTERFAZ Y SQL
+-------------------------------------------
+C01-C03: visitante, propietario y ADMIN no enviaron POST. La protección
+del servidor se evaluó por separado en backend. C04 cargó una imagen de
+640 px de ancho. C05 rechazó vacío, -10, 60000,5 y 59999. Se conservaron
+las entradas, el botón inactivo, aria-invalid y aria-describedby. C06
+recorrió importe, mínimo, +5.000, +10.000 y Ofertar con foco y etiqueta COP.
+
+C07: Edge ofreció 80.000 COP en la subasta 1. El doble clic produjo un POST
+201 y una fila. Chrome reflejó precio 80.000 y mínimo 81.000 al cabo de
+7290 ms desde el clic, 6917 ms desde el recibo, con una lectura adicional.
+Conservó 60.000 y bloqueó el envío. C08: nueva oferta de 81.000 (201).
+La otra pestaña conservó 81.000, mostró mínimo 82.000 y recibió un evento
+BroadcastChannel a los 121 ms del clic y 2 ms después del recibo.
+C09 contrastó el precio del catálogo con el líder de la base de datos.
+
+C10 bloqueó la consulta de propiedad y verificó el reintento. C11 comprobó
+el vacío activo. C12: un único POST 201 por 60.000 COP en la subasta 2 y
+una fila SQL. Ante dos 503 inducidos del detalle se conservaron el recibo
+con role="status" y la advertencia de actualización. C13 distinguió el
+cierre sin ofertas. C14 distinguió el fallo del historial del estado vacío.
+C15-C16: 27 ofertas en páginas de 12, 12 y 3, desde 86.000 hasta 60.000
+en pasos de 1.000. Alias Postor 1 a 3. No aparecieron identificadores
+personales en los elementos examinados. C16 utilizó una sesión compradora.
+La consulta sin sesión se cubre por separado en CatalogIntegrationTest.
+
+C17: la pantalla marcó 00:00:15 con 14,09 s restantes en PostgreSQL.
+Al llegar a cero se bloquearon campo y botón. C18: FINALIZADA|8.395|1,
+8,395 s después del vencimiento, un evento y winning_bid_id NULL. C19:
+noReload true. C20 se detalla en la sección 12. C21: resultado SQL final
+por subasta con ofertas, cantidad y máximo en COP:
+  1 |  2 | 81000
+  2 |  1 | 60000
+  4 | 27 | 86000
+Total 30 filas. Cero pujas del propietario o ADMIN. Se verificaron límites
+temporales, ausencia de autopujas y conservación de las 27 filas iniciales.
+
+9. UBICACIÓN E INVENTARIO DE EVIDENCIAS
+--------------------------------------
+Rutas relativas al directorio temporal local del usuario de la ejecución.
+B = %TEMP%\s3pg-8f80d692a6384196b92b80ad2e03662b
+C = %TEMP%\s3c-reconciliacion-ff9183482d6e4e44b44e14a9e7409182
+Ejecución = C\2dd2818dc8384495948dd70e2997b8d7
+
+B: reg.log, http.log, server.log, s3.zip, backend/target/bloque-b.txt
+y backend/target/surefire-reports/.
+C: start.ps1, c.mjs, tests.log, build.log, compile.log y s3.zip.
+C/run-071603a576644e7db0db0607f4a56090.log: intento inicial bloqueado
+por la política local de scripts antes de arrancar el laboratorio.
+C/run-16010da3fa9e42ec957bcc3db3e11bbb.log: ejecución funcional, limpieza,
+estado de servicios y Git. RemoteSigned limitado al proceso hijo.
+Ejecución: checks.txt, sha256.csv, identity.log, incident.log, postgres.log,
+java.log, err.log, node.log, node.err y los PNG siguientes.
+
+Archivo relativo a Ejecución | SHA256 de sha256.csv
+admin.png | 26BCD5B0EE9578B058E98337D7D0BB33CD6D1DA7BD1E99A0F97D4E36543F8B40
+canal.png | EE88341D4FBC6FF42F45570FC419F57FD2BF855BA4D7171312C5C7C8456A951B
+catalog.png | C1FEA173DAFDBF55C8DF27971D034F392D6EC1F2A58F470ECB63CE04C0AF913F
+closed.png | 5E487E007BAB260B6C6C0489A2BD279861425D45DE85A137A96F8434324382E6
+desktop.png | 8B9E8571C3C51114B854F6FD9F95AC2EA6DFCE03A36C18F645DDE10B62BEABB4
+empty-final.png | E5B546B5CA95A5F4BE38BA74613C2EAF5019A8F66A5C4D2B2876D9C550881468
+error-historial.png | 1967A260D4B91C0D6ACDF0134C8BBF30FDA47F5FD30F7CEB9603003CB8CAE5F6
+final-confirmada.png | AC3FB4E01ABE19149F39DA2672427ADC0EB371BEBD0424B6D03CE0CE2C9A58A8
+focus.png | 5F0972DF3CFE568B0362CB7B543F27CD21C7E972FE325EDFD6B3BE8245C067DF
+mobile-invalid.png | 4BF8EF373CF7516F2A5F838C2F2CFDF6FA0DA3ADE600F0A7DA810A26E1D891E6
+mobile.png | 26ACCDFFF29D855473AE45D07269618C4BCD5798B25430D79D43DFA30A61C9BE
+page1.png | 35EEF250C46649862E20FA1C9BEE1765E7E7D20A45C0155EAF1F26114DDBE414
+page2.png | 046DD19F7B378A0D018A3FA790C68ED516337E38548F13D0786609CFA08F7D05
+page3.png | C6EF9F82384C4C5F9008995EF0B46A7E3F4CBD9239D185E2E6E0678ED6D30DF6
+polling.png | 7FC0FD58D199C7A67B0E8B78335921FC45855FFCF023D983720E6F0892A05B19
+propietario.png | 474E21958652B59191BC239BBEEF707005CA53E1049FE3B7EAA4ADCBD6C6D661
+receipt-failed-read.png | 8CDD2D7A213EC607B39FBB144FFEC681C81F93625E7FE8CBA55893CA84556CDC
+receipt.png | 6BD68145E674C05EAB67B197805C02A3BD36649233412846AD4D4EFBA1A9E2FB
+retry.png | 07157C64FEFABF56D1039850C680AF8B39515E48A14B58F1C731C9CE53BC837A
+timer.png | 5DA5EB4D42D74B9901E01C1F8399D71E7C69CBE373699506C9E5CAA110DF58BD
+visitante.png | 951B29AC331B41DF1CD5101386F72F1E890CD0739319F30F7C3F98BEFFB534F3
+
+21 registros, 21 PNG existentes y cero diferencias SHA256 al finalizar C
+y en la verificación manual posterior. Inspección visual conjunta mediante
+hoja de contacto reducida, sin revisión exhaustiva a resolución original.
+
+10. INCIDENCIA DE LIMPIEZA POSTGRESQL
+------------------------------------
+INC-LAB-C-01 es una referencia interna de este documento. Prioridad media.
+Matriz 21/21, Node exit=0, código global del laboratorio 1.
+pg_ctl informó server stopped. La comprobación inmediata produjo
+"Incidente PostgreSQL PID 32724 linea 217 alive". La condición combinaba
+existencia del PID y de postmaster.pid. No se aisló cuál seguía visible.
+Registro de postgres.log:
+2026-12-13 13:28:55.302 -05 [32724] LOG:  database system is shut down
+
+Componente      PID     Puerto    Verificación posterior
+PostgreSQL      32724   57061     Ausente, puerto libre
+Java            36264   57062     Ausente, puerto libre
+Node            29952   57063     Ausente, puerto libre
+Chrome          30384   51564     Ausente, puerto libre
+Edge            41084   62718     Ausente, puerto libre
+
+browserExit ["chrome",30384,0,"51564"]
+browserExit ["edge",41084,null,"62718"]
+cleanup ["fulfilled","fulfilled","fulfilled"]
+
+Edge exit null no acredita salida numérica cero. Se confirmó posteriormente
+la terminación por ausencia de PID, perfil activo y puerto en escucha.
+La lectura posterior confirmó postmaster.pid ausente, cinco puertos
+temporales liberados y cero procesos propios restantes. Causa probable,
+sin confirmar: desfase entre el apagado y la comprobación inmediata.
+Se conserva la incidencia aunque la limpieza acabó confirmada.
+
+11. SERVICIOS Y ARCHIVOS S4 PRESERVADOS
+--------------------------------------
+Se compararon identidad, hora de inicio, PID y escucha antes y después de C.
+Backend original       java   22300    8080   sin cambio
+Frontend original      node   31156    5173   sin cambio
+Backend demo S4        java   34420   18080   sin cambio
+Frontend demo S4       node   12520   15173   sin cambio
+Registro: Services equal True y Git equal True.
+
+Ocho archivos pendientes del repositorio original. Bajo
+backend/src/main/java/com/subastaweb/:
+  api/AuctionController.java
+  application/AuctionCatalogService.java
+  persistence/BidRepository.java
+  security/SecurityConfig.java
+  api/dto/AuctionResultResponse.java
+Otros tres, relativos a la raíz:
+  backend/src/test/java/com/subastaweb/api/AuctionResultIntegrationTest.java
+  base-de-datos/migraciones/evidencia_T3_Cierre_T4-09_T4-10_Integracion.txt
+  base-de-datos/pruebas/demo_cierre_T4-09.sql
+La comprobación manual posterior informó 8/8, cero diferencias SHA256.
+No se tuvo el manifiesto individual de referencia en esta revisión.
+Esos cambios locales adicionales se mantienen separados del árbol probado.
+
+12. RESULTADO PÚBLICO PR121 Y FRONTERA CON S4
+---------------------------------------------
+AuctionController conserva GET /api/v1/auctions/{id}/result, permitido
+para lectura pública por SecurityConfig. Se conserva AuctionResultResponse.
+AuctionResultIntegrationTest cubre monto y alias público, correspondencia
+con historial, privacidad, privadas e inexistentes, activa, vencida sin
+cerrar y finalizada sin ofertas. La ruta /subastas/:id/resultado permanece
+comentada en frontend/src/router/index.js. C20 verificó ausencia de llamadas
+a resultado, enlaces y patrones de resultado en el JavaScript compilado.
+El flujo frontend integral de S4 queda pendiente.
+
+13. TRAZABILIDAD PRELIMINAR Y CRITERIOS
+---------------------------------------
+Transcripción de historias, referencias funcionales, tareas vinculadas y
+criterios del contrato en su orden. Se conserva el estado de las casillas.
+Las notas técnicas siguientes a cada grupo corresponden a sus tres criterios.
+
+HU-10 — Registrar puja
+Historia: Como comprador, quiero ofertar de forma válida y segura.
+Prioridad: Debe · RF: RF-PUJ-01, RF-PUJ-02, RF-PUJ-03
+Tareas vinculadas: T3-01, T3-03, T3-04, T3-09, T3-10, T3-15, T3-16, T3-17, T3-18.
+- [ ] Dado ACTIVA ajena, cuando oferto mínimo válido, entonces se registra 201.
+- [ ] Dado el vendedor, cuando intenta ofertar, entonces se rechaza.
+- [ ] Dado dos ofertas simultáneas por debajo del nuevo mínimo, cuando compiten, entonces solo persiste la válida.
+Evidencia por criterio:
+1. Mínimo exacto y HTTP 201 en BidIntegrationTest y C12.
+2. Rechazo del vendedor en BidSessionIntegrationTest y bloqueo visual C02.
+3. simultaneousBidsForTheSameAmountKeepOnlyOne y ronda A de B.
+
+HU-11 — Precio actual e historial
+Historia: Como visitante, quiero observar precio líder e historial público.
+Prioridad: Debe · RF: RF-PUJ-04
+Tareas vinculadas: T3-01, T3-05, T3-06, T3-11, T3-12.
+- [ ] Dado subasta sin ofertas, cuando consulto precio actual, entonces se muestra precio inicial.
+- [ ] Dado ofertas aceptadas, cuando consulto historial, entonces veo precio líder y orden.
+- [ ] Dado visitante, cuando consulta pujas, entonces no recibe datos personales.
+Evidencia por criterio:
+1. CatalogIntegrationTest.currentPriceWithoutBidsEqualsStartingPrice.
+2. Líder contrastado en B, catálogo C09 y orden en C15.
+3. Historial anónimo en CatalogIntegrationTest sin sesión. C16 complementa
+   con el examen de campos desde una sesión compradora.
+
+HU-12 — Temporizador
+Historia: Como participante, quiero saber cuánto tiempo queda.
+Prioridad: Debe · RF: RF-TMP-01
+Tareas vinculadas: T3-01, T3-02, T3-07, T3-08, T3-13.
+- [ ] Dado ACTIVA, cuando carga detalle, entonces se muestra contador basado en ends_at y server_time.
+- [ ] Dado vencimiento, cuando transcurre el tiempo, entonces el contador llega a cero.
+- [ ] Dado reloj local adulterado, cuando intento pujar después de ends_at, entonces el servidor rechaza.
+Evidencia por criterio:
+1. estadoPujas.js usa serverTime y endsAt. C17 contrastó pantalla y BD.
+2. C17 alcanzó cero y deshabilitó el formulario.
+3. Cobertura parcial. La prueba frontend independiente de Date.now y el
+   rechazo backend tras ends_at son verificaciones separadas. No se documentó
+   una puja tardía con el reloj del equipo deliberadamente adulterado.
+
+HU-13 — Cierre y ganador interno
+Historia: Como sistema, quiero finalizar vencidas y guardar ganador o nulo.
+Prioridad: Debe · RF: RF-CIE-01, RF-CIE-02
+Tareas vinculadas: T3-02, T3-08, T3-14, T3-15, T3-18.
+- [ ] Dado una ACTIVA vencida, cuando corre el trabajo de cierre, entonces pasa a FINALIZADA.
+- [ ] Dado 0 pujas, cuando cierra, entonces winner_bid_id queda NULL.
+- [ ] Dado doble ejecución del trabajo, cuando vuelve a cerrar, entonces resultado permanece inalterado.
+Evidencia por criterio:
+1. C18 verificó el cierre de una activa vencida por el scheduler real.
+2. C18 y cierre vacío de B verificaron NULL. El contrato escribe
+   winner_bid_id y la columna SQL comprobada se llama winning_bid_id.
+3. Doble cierre y repetición estable en B. AuctionClosingIntegrationTest
+   incluye runningTwiceGivesTheSameResult.
+
+Tareas del apartado 6. Alcance de la evidencia técnica por tarea:
+T3-01  Prototipos de puja, precio e historial. Capturas de implementación,
+       sin cotejo formal de prototipos.
+T3-02  Estados visuales de temporizador y cierre. C17-C19, revisión parcial.
+T3-03  Formulario con estados. C01-C06, C10-C12.
+T3-04  POST y 409. C07, C08, C12 y B. Frontend F-02 conserva el importe
+       tras 409. Ese conflicto no se indujo en los POST de C.
+T3-05  Precio e historial. C09, C11, C13-C16.
+T3-06  Refresco de ofertas. C07-C09 y C12.
+T3-07  Cuenta regresiva. estadoPujas.js, pruebas frontend y C17.
+T3-08  Bloqueo y finalizada. C13, C17 y C19.
+T3-09  Oferta ascendente. BidService, regresión y B.
+T3-10  Transacción de pujas simultáneas. Rondas de B y regresión.
+T3-11  Precio líder. Detalle público contrastado con SQL en B.
+T3-12  Historial paginado sin datos privados. CatalogIntegrationTest y C15-C16.
+T3-13  Hora oficial y fin. AuctionClockIntegrationTest, estadoPujas.js y C17.
+T3-14  Job idempotente y ganador. AuctionClosingIntegrationTest, B y C18.
+T3-15  Migración de bids y ganador. V5, Flyway y cierres de B.
+T3-16  Índices y bloqueo. V6, planes y espera observada en B.
+T3-17  Fixtures y concurrencia. B aporta concurrencia con sus propios datos.
+       No se atribuye al árbol una nueva ejecución del pgbench histórico.
+T3-18  Integración puja y cierre. B y C17-C19.
+
+Las tareas de gestión G3-01 a G3-03 no se califican mediante estas pruebas.
+El contrato registra cambios aprobados el 13/12/2026 sobre códigos estables
+e historial paginado con placedAt. La tabla de firmas sigue sin completar.
+Para Done se requieren integración en desarrollo, revisión por PR, pruebas
+positivas y negativas, revisión de contrato y migración, documentación
+actualizada, ausencia de P0 y validación del PO. No se declara el cierre
+de tareas, historias, HITO-S3 o MVP ni se presume aceptación del PO.
+
+14. LIMITACIONES
+----------------
+Accesibilidad aproximada: tabulación, foco, etiquetas, ARIA, contraste y
+geometría de controles seleccionados. Sin certificación WCAG ni evaluación
+exhaustiva con tecnologías de asistencia. Escenarios repartidos entre Chrome
+y Edge, sin duplicar la matriz completa por navegador. Móvil emulado, sin
+dispositivos físicos, Safari o Firefox. Datos sintéticos y fechas ajustadas
+para observar el vencimiento. Fallos de lectura inducidos específicamente.
+Sin prueba sostenida de carga ni auditoría integral de seguridad o privacidad.
+Los resultados del laboratorio no garantizan disponibilidad en producción.
+El MVP integral y la aceptación formal siguen pendientes. Los laboratorios
+locales son temporales. Proteger los perfiles y datos de sesión al archivar.
+
+15. ANTECEDENTES HISTÓRICOS | VERSIÓN EXAMINADA Y ALTA DOCUMENTAL
+----------------------------------------------------------------
+Rutas bajo base-de-datos/migraciones/ salvo indicación de pruebas/.
+El alta corresponde al commit que añadió el archivo según el historial
+Git de HEAD y MERGE_HEAD. La primera referencia procede del texto histórico
+y no implica que todo el código ensayado estuviera confirmado en ese commit.
+
+Evidencia                                      Código referido    Alta
+auditoria_integracion_T3-09_T3-10_T4-09.md      3de6e49 + local     76c1327
+evidencia_T3-09_T3-10_Integracion.txt           3de6e49 + local     76c1327
+evidencia_T3_Frontend_Integracion.txt          76c1327 + local     8b846b9
+pruebas/evidencia_bloque_b_S3.txt              e0a6824             e9e4682
+evidencia_T3_Bloque_C_Navegadores.txt          e9e4682             f30f2bc
+evidencia_T3-11_T3-12_PostgreSQL.txt           sin SHA inequívoco  b62f3d6
+evidencia_T3-15.txt                            sin SHA inequívoco  a3bfaa9
+evidencia_T3-16.txt                            sin SHA inequívoco  a3bfaa9
+pruebas/evidencia_T3-17.txt                    sin SHA inequívoco  17ac1b5
+pruebas/evidencia_T3-18.txt                    sin SHA inequívoco  17ac1b5
+
+La auditoría comparó además d9b8b8e y d94ffcc. Esas referencias no identifican
+el árbol actual. Los resultados históricos no se suman ni se trasladan a B o C.
+
+16. PENDIENTES TÉCNICOS Y DEL MVP
+---------------------------------
+- Revisar el índice y decidir por separado el cambio local del script B.
+  Preservar los ocho archivos S4 y la separación de la interfaz de resultado.
+- Mejorar la espera posterior al apagado sin perder las verificaciones de
+  PID, ejecutable, directorio, puerto y hora de creación. Si la identidad
+  no puede confirmarse, registrar el incidente y no detener el proceso.
+- Pendiente del MVP procedente del Sprint 2: permitir y verificar la
+  sustitución de imágenes durante la edición de subastas rechazadas.
+  No se evaluó este flujo en los 21 controles.
+- Completar accesibilidad, revisión de diseño, prueba explícita de reloj
+  adulterado, revisión de criterios con responsables y validación integral.
+- Conservar solo evidencias seleccionadas y saneadas fuera del área temporal.
+  No publicar perfiles, bases completas ni registros con secretos.
+
+17. RECOMENDACIONES PARA FINALIZAR LA RECONCILIACIÓN
+-----------------------------------------------------
+Con autorización, acordar el contenido final, registrar la identidad del
+árbol definitivo y comparar sus diferencias con el probado. Decidir qué
+validaciones adicionales requieren los cambios. Revisar por separado futuras
+actualizaciones de origin/main. Registrar el commit cuando se autorice
+finalizar el merge, tramitar la revisión por PR y solicitar aceptación del PO.
+En S4 validar resultado, ganador, privacidad y navegación antes de habilitar
+la interfaz. Mantener las evidencias originales con su procedencia.
+
+18. CONCLUSIÓN
+--------------
+El árbol b55d4e6b72953daf4eee14ec84d0255d5dc98ee7 reúne 243/243 ejecuciones
+y controles funcionales aprobados. El laboratorio C terminó con código global
+1 tras la matriz aprobada. Se confirmó la limpieza posteriormente. Se conservaron
+los servicios y cambios locales S4. No se detectó un defecto de producción
+que impidiera aprobar los controles evaluados. Quedan pendientes la integración
+definitiva, la aceptación del PO y la validación integral del MVP.
+
+
+======================================================================
+19. ANEXO CONTRACTUAL - CONFIRMACION G3-01/G3-02
+======================================================================
+
+Fecha de verificacion: 13/12/2026.
+
+Issue: #118.
+Pull Request: #122.
+Commit documental: 9755736.
+Commit de integracion:
+c9bd2c470501a449b30368c4447107b0c555f0ad
+
+Documento:
+Docs/10_Actas/Acta_G3-02_Escenarios_Negativos_Pujas.md
+
+La seccion 5, Cambios aprobados, registra la decision de PO-01
+del 13/12/2026 y confirma:
+
+- EN-03: primera oferta inferior al precio inicial:
+  HTTP 409 BID_BELOW_MINIMUM.
+- EN-04: oferta inferior al minimo vigente:
+  HTTP 409 BID_BELOW_MINIMUM.
+- EN-09: subastas pendientes o rechazadas:
+  HTTP 404 AUCTION_NOT_PUBLIC.
+- EN-09: subastas finalizadas:
+  HTTP 409 AUCTION_CLOSED.
+- EN-10: importe invalido:
+  HTTP 422 VALIDATION_ERROR.
+
+La implementacion reconciliada es compatible con estas decisiones.
+La propuesta provisional de HTTP 422 BID_TOO_LOW para EN-03
+queda superada por la decision documentada de PO-01.
+
+La aprobacion de PO-02 y el cierre formal de la issue #118
+no se consideran acreditados mediante esta verificacion tecnica.
+
+Observacion pendiente sobre EN-12:
+
+Un fallo de comunicacion durante el envio de una oferta no
+garantiza que la transaccion no haya sido registrada.
+La interfaz no debe afirmar que una oferta no se registro
+cuando su resultado es desconocido.
+
+Se recomienda aclarar el texto contractual con PO-01 y PO-02.
+
+El PR #122 modifica exclusivamente el acta G3-02.
+Su incorporacion a la rama de reconciliacion sigue pendiente.
+
+Las 243 ejecuciones y controles acumulados corresponden al arbol:
+b55d4e6b72953daf4eee14ec84d0255d5dc98ee7
+
+Este anexo es exclusivamente documental. No representa una
+nueva ejecucion de pruebas ni modifica el codigo funcional.
+
+======================================================================

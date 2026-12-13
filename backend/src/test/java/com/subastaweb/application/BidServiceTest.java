@@ -1,9 +1,11 @@
 package com.subastaweb.application;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 import com.subastaweb.domain.Auction;
 import com.subastaweb.domain.AuctionStatus;
@@ -14,6 +16,8 @@ import com.subastaweb.domain.Role;
 import com.subastaweb.domain.User;
 import com.subastaweb.persistence.AuctionRepository;
 import com.subastaweb.persistence.BidRepository;
+import com.subastaweb.persistence.UserRepository;
+import jakarta.persistence.EntityManager;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Optional;
@@ -23,8 +27,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
- * El trigger de V6 (PostgreSQL) es la última barrera y no existe en H2: aquí se simula su rechazo.
- * Ocurre, por ejemplo, si el reloj de la base ya pasó ends_at y el del servidor todavía no.
+ * Simula los rechazos del trigger V6, que no existe en H2.
+ * Conserva los escenarios del PR #119.
  */
 class BidServiceTest {
 
@@ -36,24 +40,60 @@ class BidServiceTest {
             "BID_SELF, SELF_BID_NOT_ALLOWED",
             "BID_AUCTION_NOT_FOUND, AUCTION_NOT_PUBLIC"
     })
-    void translatesDatabaseRejections(String databaseCode, ErrorCode expected) {
+    void translatesDatabaseRejections(
+            String databaseCode, ErrorCode expected) {
+
         AuctionRepository auctions = mock(AuctionRepository.class);
         BidRepository bids = mock(BidRepository.class);
         AuctionCatalogService catalog = mock(AuctionCatalogService.class);
-        User seller = new User("Vendedor", "v@example.test", "hash", Role.USER);
-        ReflectionTestUtils.setField(seller, "id", 1L);
-        Auction auction = new Auction(seller,
-                new Category("Arte", "arte", true), "Reloj antiguo",
-                "Reloj en buen estado, funciona.", 20000L, 24, AuctionStatus.PENDIENTE_REVISION);
-        auction.approve(Instant.now());
-        when(auctions.findByIdForUpdate(1L)).thenReturn(Optional.of(auction));
-        when(catalog.getCurrentPrice(auction))
-                .thenReturn(new AuctionCatalogService.AuctionPrice(20000, 20000));
-        when(bids.save(any())).thenThrow(new DataIntegrityViolationException("could not execute statement",
-                new SQLException("ERROR: " + databaseCode + ": detalle del trigger", "23514")));
+        UserRepository users = mock(UserRepository.class);
+        EntityManager entityManager = mock(EntityManager.class);
+        AuctionAccessPolicy access = new AuctionAccessPolicy();
 
-        assertThatThrownBy(() -> new BidService(auctions, bids, catalog).place(1L, 99L, 20000))
-                .isInstanceOfSatisfying(DomainException.class,
-                        ex -> org.assertj.core.api.Assertions.assertThat(ex.code()).isEqualTo(expected));
+        User seller = new User(
+                "Vendedor", "v@example.test", "hash", Role.USER);
+        ReflectionTestUtils.setField(seller, "id", 1L);
+
+        User buyer = new User(
+                "Comprador", "c@example.test", "hash", Role.USER);
+        ReflectionTestUtils.setField(buyer, "id", 99L);
+
+        Auction auction = new Auction(seller,
+                new Category("Arte", "arte", true),
+                "Reloj antiguo",
+                "Reloj en buen estado, funciona.",
+                20000L, 24, AuctionStatus.PENDIENTE_REVISION);
+
+        auction.approve(Instant.now().minusSeconds(1));
+
+        when(users.findById(99L))
+                .thenReturn(Optional.of(buyer));
+
+        when(auctions.findByIdForUpdate(1L))
+                .thenReturn(Optional.of(auction));
+
+        when(catalog.getCurrentPrice(auction))
+                .thenReturn(new AuctionCatalogService.AuctionPrice(
+                        20000, 20000, false));
+
+        when(bids.saveAndFlush(any()))
+                .thenThrow(new DataIntegrityViolationException(
+                        "could not execute statement",
+                        new SQLException(
+                                "ERROR: " + databaseCode
+                                        + ": detalle del trigger",
+                                "23514")));
+
+        BidService service = new BidService(
+                users, auctions, bids, catalog, entityManager, access);
+
+        assertThatThrownBy(() -> service.place(1L, 99L, 20000))
+                .isInstanceOfSatisfying(DomainException.class, ex -> {
+                    assertThat(ex.code()).isEqualTo(expected);
+                    assertThat(ex.getMessage())
+                            .doesNotContain("detalle del trigger");
+                });
+
+        verify(bids).saveAndFlush(any());
     }
 }

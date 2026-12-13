@@ -1,0 +1,180 @@
+SubastaWeb-AE-G-D | Sprint 3 | Integración funcional del frontend
+Rama integracion/recuperacion-sprint-3 · base 76c1327 · cambios locales sin commit
+
+PROCEDENCIA Y AUTORÍA
+Se verificaron las referencias en origin mediante git ls-remote antes de editar.
+origin/feat/t3-06-refrescar-ofertas seguía en d94ffcc31edcccb201e96a71ee99711477b8596e.
+La consulta no mostró ramas específicas de T3-07 ni T3-08. En la referencia leída,
+María (MariA-00001) aportó los siguientes commits de frontend:
+a4743e5  T3-03  Formulario, validaciones locales, accesos rápidos y estados de cierre.
+fe3cfaa  T3-04  Actualización del importe mínimo cuando cambia el líder.
+82f9522  T3-05  Precio líder, lista anonimizada y primera oferta.
+41ce18e  T3-06  Recarga tras ofertar y sondeo moderado.
+d94ffcc  T3-06  Sincronización entre pestañas y actualización del catálogo.
+
+Se incorporaron selectivamente el componente, estilos de María, presentación del
+historial y los mecanismos de actualización y simulación. Se mantuvieron los flujos
+locales de imágenes, sesión, categorías, revisión, edición, reenvío y visibilidad.
+Se conservó el mecanismo de sesión del Sprint 2. Se cambió el valor por defecto
+a la API real. VITE_USAR_MOCK=true activa expresamente la demo. No se cambió .env.
+
+CAMBIOS LOCALES EN FRONTEND
+src/components/FormularioPuja.vue
+  Base visual de María. Validación de COP enteros positivos de hasta 14 dígitos,
+  mínimo oficial, bloqueo por sesión, rol, propiedad conocida y expiración.
+  El detalle público no ofrece ID de vendedor. La API decide la autopuja cuando
+  el cliente carece de esa información. No se solicita revelar la identidad.
+src/services/pujas.js y src/services/estadoPujas.js
+  Separación de simulación, contrato real, reloj y sincronización. POST solo envía
+  amount. El recibo 201 permanece confirmado aunque el GET posterior falle.
+  Se usa ErrorApi.code del cliente existente. Se diferencian 401, 403 FORBIDDEN o
+  SELF_BID_NOT_ALLOWED, 404 AUCTION_NOT_PUBLIC, 409 BID_BELOW_MINIMUM o AUCTION_CLOSED,
+  422 y fallo de red sin inventar confirmación de rechazo ni éxito.
+  El historial real solo conserva alias ordinal, amount y placedAt. Lee totalItems,
+  page y totalPages sin inferir el total a partir de la página. Los errores se
+  presentan con opción de reintento y no se convierten en una lista vacía.
+src/views/DetalleSubastaView.vue
+  Sondeo de 8 s, actualización tras POST y conflicto, invalidación de respuestas
+  antiguas, página de 12 ofertas y vista inicial de cinco. Se conserva la
+  recuperación ante error de imagen. El detalle aporta currentPrice y minNextBid.
+  T3-07 y T3-08 completadas en el alcance MVP de HU-12. La versión publicada ya
+  tenía avisos y bloqueo visual, pero comparaba endsAt con Date.now sin contador
+  reactivo. Se añadió referencia serverTime, tiempo monotónico performance.now,
+  actualización cada segundo, cero fijo, validación al enviar y bloqueo si falta
+  sincronización. FINALIZADA o AUCTION_CLOSED detienen las ofertas. No se declara
+  ganador ni se implementa resultado de Sprint 4.
+src/views/CatalogoView.vue y src/services/subastas.js
+  La respuesta de catálogo carece del líder y la hora. Se complementa con GET
+  de detalle de las tarjetas visibles (hasta seis por página), al recibir avisos
+  y cada 30 s para las activas. Se mantienen filtros anteriores y protección
+  de las imágenes. El catálogo simulado recupera la convergencia de María.
+  BroadcastChannel envía el ID de la subasta y hora del aviso, sin compradores.
+  Alternativa por storage. Se pausa el sondeo oculto y se reanuda al volver.
+src/services/auth.js y README.md
+  Selección y documentación del modo API real por defecto.
+tests/pujas.test.js
+  Once casos nuevos de importe, mínimo, reloj, privacidad, paginación, errores,
+  POST, conflicto, notificaciones, sondeo, pausa y retirada de listeners.
+
+PRUEBAS Y COMPILACIÓN
+Node 22.24.0, npm 10.9.9, Vite 8.3.8. Se usaron las dependencias existentes.
+npm test desde frontend
+40 pruebas, 40 correctas, 0 fallos, 0 omitidas. Incluye las 29 anteriores.
+npm run build -- --outDir dist/s3-45f6a0e80d3149fbbca0c24d04402b6f
+Producción correcta, 64 módulos, 431 ms. Directorio nuevo para preservar dist.
+
+COMPROBACIÓN FUNCIONAL
+Servicios reales cargados con Vite y llamadas GET mediante el proxy del frontend
+en el puerto 5173 hacia Spring Boot. Catálogo con tres subastas ACTIVA. Detalle
+e historial correctos para las tres, con currentPrice, minNextBid, serverTime,
+endsAt y totalItems=0. Para un ID inexistente se verificó 404 AUCTION_NOT_PUBLIC
+tanto en detalle como en historial. No hubo escrituras en esa base.
+Prueba puntual en Node con montaje de la vista Vue compilada y renderizador en
+memoria. Dos GET iniciales y otros dos después de 8 s contra la API real.
+El contador avanzó. En la misma prueba se simularon las respuestas de escritura
+y recarga para comprobar 201, nuevo mínimo de 62.500, total de 22, conflicto
+409 con mínimo de 67.500, aviso por BroadcastChannel, fallo del historial y
+AUCTION_CLOSED con entrada deshabilitada y 00:00:00. Esta prueba puntual se
+ejecutó separada de npm test. No constituye una prueba visual de navegador.
+
+LÍMITES Y VALIDACIÓN MANUAL PENDIENTE
+No se autorizó el navegador aislado ni la elevación para ejecutar otra instancia
+Spring Boot temporal. El compilador restringido no pudo resolver las clases del
+backend. No se ejecutó POST autenticado real en esta integración. Los tres
+historiales reales estaban vacíos. Las ofertas, paginación con datos y conflictos
+se comprobaron con respuestas simuladas. No se reejecutó Maven en este bloque.
+En un entorno de pruebas desechable, validar dos sesiones USER y el vendedor,
+una oferta real y una concurrente, dos pestañas visibles y una en segundo plano,
+paginación de más de doce ofertas, expiración con reloj local alterado, sesión
+caducada, fallo de red y diseño en móvil y escritorio. Verificar visualmente
+las rutas de imágenes, moderación, categorías, edición y reenvío del Sprint 2.
+
+CONTROL DE CAMBIOS
+Sin cambios del backend, migraciones, credenciales, prueba-local o evidencias
+anteriores. Sin dependencias nuevas ni operaciones de integración Git.
+git diff --check sin errores. Git advierte sobre conversión LF a CRLF en Windows.
+Cinco archivos seguidos modificados en frontend (+349, -130), cuatro archivos
+nuevos de frontend y este informe nuevo sin seguimiento.
+
+ANEXO POSTERIOR - PRUEBA HTTP REAL
+La limitacion anterior sobre POST autenticado fue superada posteriormente.
+Se ejecuto una instancia temporal de Spring Boot con H2 en memoria,
+almacenamiento exclusivo, puerto aleatorio y VITE_USAR_MOCK=false.
+
+Resultados HTTP:
+401 - Puja sin autenticacion.
+200 - Login vendedor.
+403 - Autopuja.
+200 - Login comprador.
+422 - Primera oferta insuficiente.
+201 - Oferta valida de 50000 COP.
+409 - Segunda oferta insuficiente.
+200 - Consulta del minimo actualizado.
+201 - Oferta valida de 51000 COP.
+200 - Consulta publica del lider.
+200 - Historial anonimizado.
+
+Resultado: 11/11 solicitudes exitosas segun lo esperado.
+Precio lider: 51000 COP. Siguiente minimo: 52000 COP.
+Dos ofertas persistidas y placedAt verificado.
+Proceso temporal PID 36380 finalizado con codigo 0.
+Puerto 64255 liberado. Servicios 8080 y 5173 conservados.
+
+Fuente: informe posterior de ejecucion de Codex.
+No constituye una prueba visual ni una prueba HTTP sobre PostgreSQL.
+Validacion completa en navegador pendiente.
+Los criterios HTTP 422/409 siguen sujetos a validacion contractual del PO.
+
+ANEXO - VALIDACION MANUAL EN NAVEGADOR Y POSTGRESQL
+Fecha: 13/12/2026
+Entorno: Opera GX, Vue 3, Spring Boot y PostgreSQL 16.16.
+Base de datos: subastaweb_integracion.
+Subasta: ID 3, Teclado de prueba.
+
+Resultados comprobados:
+- Catalogo con imagenes, categorias y estados correctos.
+- Visitante sin permiso para ofertar.
+- Bloqueo de autopuja del vendedor.
+- Primera oferta valida de 60000 COP.
+- Segunda oferta valida de 65000 COP.
+- Actualizacion del precio y minimo entre sesiones.
+- Validacion visual de oferta insuficiente de 65500 COP.
+- Tercera oferta valida de 70000 COP.
+- Actualizacion entre pestanas observada.
+- Historial anonimizado y estabilidad de alias.
+- Catalogo actualizado a 70000 COP.
+- Siguiente minimo: 71000 COP.
+
+Persistencia PostgreSQL comprobada mediante SELECT:
+Puja 1 | Comprador 3 | 60000 | 00:12:27.024266
+Puja 2 | Comprador 4 | 65000 | 00:14:24.871336
+Puja 3 | Comprador 4 | 70000 | 00:17:50.887685
+
+Total: 3 ofertas persistidas.
+No se registro la oferta insuficiente.
+No se modificaron datos mediante SQL.
+
+Limitaciones pendientes:
+- Cierre efectivo y expiracion en navegador.
+- Resultado publico del ganador (Sprint 4).
+- Paginacion extensa y validacion visual movil.
+- Confirmacion contractual de los rechazos HTTP 422/409.
+- Revision formal e integracion mediante Pull Request.
+
+Observacion menor:
+El boton Ofertar permanece habilitado visualmente ante
+un importe insuficiente, aunque la validacion evita registrarlo.
+
+Seguimiento manual del 13/12/2026 · T3-07 y T3-08
+En el detalle de la subasta, Postor 2 vio la cuenta regresiva y el cambio
+automático a Finalizada sin F5. El contador quedó en 00:00:00 y el formulario
+de pujas se bloqueó. Esta comprobación cubre el vencimiento. La observación
+anterior sobre importes insuficientes sigue pendiente.
+La prueba usó subastas sembradas en PostgreSQL aislado, API real en 18080 y
+frontend en 15173 sin mocks. Dos pujas tardías recibieron HTTP 409. En la
+segunda se confirmó AUCTION_CLOSED. La prueba no cubrió la creación ni la
+moderación de subastas desde el navegador.
+
+Publicación independiente del Sprint 3
+La ruta /subastas/:id/resultado queda desactivada temporalmente. Se conserva
+ResultadoSubasta.vue para reactivar la ruta al integrar T4-09 en el Sprint 4.
