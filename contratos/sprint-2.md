@@ -9,7 +9,7 @@
 - Prefijo de rutas: `/api/v1`. Fechas en ISO 8601 UTC. Montos en COP, enteros sin decimales.
 - Errores con `code`, `message`, `requestId` y `details`, sin revelar secretos.
 - Códigos HTTP: 401 sesión no válida · 403 rol/propiedad · 404 no disponible o privado · 409 conflicto/cerrada/versión antigua · 422 validación.
-- Códigos estables: `AUTH_REQUIRED`, `FORBIDDEN`, `AUCTION_NOT_PUBLIC`, `STALE_REVIEW`, `AUCTION_CLOSED`, `BID_BELOW_MINIMUM`, `SELF_BID_NOT_ALLOWED`, `INVALID_IMAGE`.
+- Códigos estables: `AUTH_REQUIRED`, `FORBIDDEN`, `AUCTION_NOT_PUBLIC`, `STALE_REVIEW`, `AUCTION_CLOSED`, `BID_BELOW_MINIMUM`, `SELF_BID_NOT_ALLOWED`, `INVALID_IMAGE`, `INVALID_CREDENTIALS`, `EMAIL_ALREADY_REGISTERED`, `AUCTION_CONFLICT`, `MODERATION_CONFLICT`, `VALIDATION_ERROR`.
 
 ## 2. Historias comprometidas
 
@@ -69,11 +69,12 @@
 | --- | --- | --- | --- | --- | --- |
 | GET | /auctions/mine | USER | Mis solicitudes | HU-05 | 200 / 401 |
 | PATCH | /auctions/{id} | Propietario | Modificar RECHAZADA | HU-06 | 200 / 403 / 409 |
-| POST | /auctions/{id}/resubmit | Propietario | Reenviar nueva ronda | HU-06 | 200 / 409 |
+| POST | /auctions/{id}/resubmit?contentVersion={n} | Propietario | Reenviar nueva ronda | HU-06 | 200 / 403 / 404 / 409 |
 | GET | /admin/auctions/pending | ADMIN | Cola pendiente | HU-07 | 200 / 403 |
 | POST | /admin/auctions/{id}/review | ADMIN | Aprobar o rechazar con versión | HU-08 | 200 / 403 / 409 / 422 |
-| GET | /auctions | Público | Catálogo aprobado | HU-09,HU-16 | 200 |
+| GET | /auctions?page=0&size=12 | Público | Catálogo aprobado | HU-09,HU-16 | 200 / 422 |
 | GET | /auctions/{id} | Público o dueño | Detalle según visibilidad | HU-09 | 200 / 404 |
+| GET | /auctions/{id}/image | Público; dueño o ADMIN si es privada | Imagen de la subasta | HU-09 | 200 / 404 |
 
 ## 4. Contratos JSON esenciales
 
@@ -81,6 +82,21 @@
 
 ```json
 {"decision":"RECHAZAR","reason":"La descripción necesita más detalles","reviewRound":1,"contentVersion":1}
+```
+
+**Errores de moderación:** 409 `STALE_REVIEW` si `reviewRound` o `contentVersion` ya no son los vigentes; 409 `MODERATION_CONFLICT` si la solicitud ya no está pendiente de revisión.
+
+**Reenvío `POST /api/v1/auctions/{id}/resubmit`:** el parámetro `contentVersion` es opcional. Si se envía y no es la versión vigente, responde 409 (`AUCTION_CONFLICT`).
+
+**Imagen `GET /api/v1/auctions/{id}/image`:** devuelve el archivo con su tipo (JPG, PNG o WebP) y sin caché. De una subasta privada solo la ven su dueño y el ADMIN; los demás reciben 404 (`AUCTION_NOT_PUBLIC`).
+
+**Catálogo `GET /api/v1/auctions`:** `page` desde 0 (por defecto 0) y `size` de 1 a 50 (por defecto 12). Solo subastas ACTIVA y FINALIZADA, las más recientes primero.
+
+```json
+{"items":[{"id":42,"imageUrl":"/api/v1/auctions/42/image","title":"Reloj antiguo de bolsillo",
+  "category":{"id":1,"name":"Arte","slug":"arte"},"startingPrice":10000,"durationHours":24,
+  "status":"ACTIVA","startsAt":"2026-11-01T17:00:00Z","endsAt":"2026-11-02T17:00:00Z"}],
+ "page":0,"size":12,"totalItems":1,"totalPages":1}
 ```
 
 ## 5. Reglas de negocio aplicables
@@ -120,3 +136,11 @@
 | Backend | | | [ ] |
 | Frontend | | | [ ] |
 | Base de datos | | | [ ] |
+
+## 10. Cambios aprobados
+
+| Fecha | Cambio | Decide |
+| --- | --- | --- |
+| 13/12/2026 | Códigos estables completados con los que ya usa la API (`INVALID_CREDENTIALS`, `EMAIL_ALREADY_REGISTERED`, `AUCTION_CONFLICT`, `MODERATION_CONFLICT`, `VALIDATION_ERROR`). | PO-01 |
+| 13/12/2026 | Al moderar, `STALE_REVIEW` indica ronda o versión antigua; `MODERATION_CONFLICT`, solicitud que ya no está pendiente. | PO-01 |
+| 13/12/2026 | Se documentan `GET /auctions/{id}/image`, `contentVersion` en el reenvío y la respuesta paginada del catálogo. | PO-01 |

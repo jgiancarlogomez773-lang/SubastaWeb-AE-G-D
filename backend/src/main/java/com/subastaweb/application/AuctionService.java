@@ -134,7 +134,7 @@ public class AuctionService {
         if (auction.getReviewRound() != reviewRound
                 || auction.getContentVersion() != contentVersion) {
             throw new DomainException(
-                    ErrorCode.MODERATION_CONFLICT,
+                    ErrorCode.STALE_REVIEW,
                     "La ronda o versión del contenido ya cambió.");
         }
 
