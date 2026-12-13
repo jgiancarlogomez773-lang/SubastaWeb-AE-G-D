@@ -38,6 +38,27 @@ class AuthIntegrationTest extends IntegrationTestBase {
         }
 
         @Test
+        void registeredBuyersCanLoginAgainAfterLogout() throws Exception {
+                String password = "Comprador2026!";
+                for (int i = 1; i <= 3; i++) {
+                        String email = "comprador" + i + "@example.test";
+                        mvc.perform(post("/api/v1/auth/register")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(jsonOf("fullName", "Comprador Prueba", "email", email, "password", password)))
+                                        .andExpect(status().isCreated());
+                        String hash = users.findByEmail(email).orElseThrow().getPasswordHash();
+                        assertThat(encoder.matches(password, hash)).isTrue();
+                        MockHttpSession session = login(email, password);
+                        mvc.perform(post("/api/v1/auth/logout").session(session))
+                                        .andExpect(status().isNoContent());
+                        mvc.perform(get("/api/v1/auth/me").session(login(email, password)))
+                                        .andExpect(status().isOk())
+                                        .andExpect(jsonPath("$.email").value(email));
+                        assertThat(users.findByEmail(email).orElseThrow().getPasswordHash()).isEqualTo(hash);
+                }
+        }
+
+        @Test
         void registerWithSameEmailIgnoringCaseReturns409() throws Exception {
                 mvc.perform(post("/api/v1/auth/register")
                                 .contentType(Objects.requireNonNull(MediaType.APPLICATION_JSON))

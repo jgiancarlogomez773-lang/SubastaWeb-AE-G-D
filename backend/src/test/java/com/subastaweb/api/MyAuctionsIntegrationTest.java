@@ -57,4 +57,71 @@ class MyAuctionsIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
     }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.subastaweb.application.AuctionService auctionService;
+
+    @Test
+    void ownerReceivesRejectionReasonAndReviewMetadata() throws Exception {
+        User owner = createUser("seller.reject@example.test", PASSWORD, Role.USER);
+        User admin = createUser("admin.reject@example.test", PASSWORD, Role.ADMIN);
+        Category category = firstCategory();
+
+        Auction auction = auctions.save(new Auction(
+                owner, category, "Computador portatil",
+                "Computador portatil en excelente estado de funcionamiento.",
+                500000L, 24, AuctionStatus.PENDIENTE_REVISION));
+
+        String reason = "Debe mejorar la descripcion del producto.";
+
+        auctionService.reviewAuction(
+                auction.getId(),
+                admin.getId(),
+                com.subastaweb.domain.ModerationDecision.RECHAZAR,
+                reason, 1, 1);
+
+        MockHttpSession session = login("seller.reject@example.test", PASSWORD);
+
+        mvc.perform(get("/api/v1/auctions/mine").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].status").value("RECHAZADA"))
+                .andExpect(jsonPath("$[0].rejectionReason").value(reason))
+                .andExpect(jsonPath("$[0].reviewRound").value(1))
+                .andExpect(jsonPath("$[0].contentVersion").value(1))
+                .andExpect(jsonPath("$[0].categoryName").value(category.getName()))
+                .andExpect(jsonPath("$[0].adminEmail").doesNotExist());
+    }
+
+    @Test
+    void anotherUserCannotSeePrivateRejectionReason() throws Exception {
+        User owner = createUser("private.seller@example.test", PASSWORD, Role.USER);
+        User admin = createUser("private.admin@example.test", PASSWORD, Role.ADMIN);
+        createUser("private.other@example.test", PASSWORD, Role.USER);
+
+        Auction auction = auctions.save(new Auction(
+                owner, firstCategory(), "Monitor profesional",
+                "Monitor profesional en buen estado de funcionamiento.",
+                300000L, 48, AuctionStatus.PENDIENTE_REVISION));
+
+        String reason = "Debe corregir la informacion de la solicitud.";
+
+        auctionService.reviewAuction(
+                auction.getId(),
+                admin.getId(),
+                com.subastaweb.domain.ModerationDecision.RECHAZAR,
+                reason, 1, 1);
+
+        MockHttpSession session = login("private.other@example.test", PASSWORD);
+
+        String body = mvc.perform(get("/api/v1/auctions/mine").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThat(body).doesNotContain(reason);
+    }
+
 }

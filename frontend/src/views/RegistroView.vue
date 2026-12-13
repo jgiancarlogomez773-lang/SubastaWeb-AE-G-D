@@ -10,6 +10,7 @@ const form = reactive({ fullName: '', email: '', password: '', confirmacion: '' 
 const errores = ref({})
 const error = ref('')
 const cargando = ref(false)
+const mostrarPassword = ref(false)
 const intentado = ref(false)
 
 async function enviar() {
@@ -48,22 +49,23 @@ async function enviar() {
 
     <form novalidate @submit.prevent="enviar">
       <label for="fullName">Nombre completo</label>
-      <input id="fullName" v-model="form.fullName" type="text" autocomplete="name" maxlength="150" :aria-invalid="!!errores.fullName" />
+      <input id="fullName" v-model="form.fullName" type="text" autocomplete="name" maxlength="100" :aria-invalid="!!errores.fullName" />
       <small v-if="errores.fullName" class="campo-error">{{ errores.fullName }}</small>
 
       <label for="email">Correo electrónico</label>
-      <input id="email" v-model="form.email" type="email" autocomplete="email" :aria-invalid="!!errores.email" />
+      <input id="email" v-model="form.email" type="email" autocomplete="username" :aria-invalid="!!errores.email" />
       <small v-if="errores.email" class="campo-error">{{ errores.email }}</small>
 
       <label for="password">Contraseña</label>
-      <input id="password" v-model="form.password" type="password" autocomplete="new-password" :aria-invalid="!!errores.password" />
+      <input id="password" v-model="form.password" :type="mostrarPassword ? 'text' : 'password'" autocomplete="new-password" :aria-invalid="!!errores.password" />
       <small v-if="errores.password" class="campo-error">{{ errores.password }}</small>
-      <small v-else class="ayuda">Entre 8 y 100 caracteres.</small>
+      <small v-else class="ayuda">Al menos 8 caracteres y máximo 72 bytes UTF-8.</small>
 
       <label for="confirmacion">Confirmar contraseña</label>
-      <input id="confirmacion" v-model="form.confirmacion" type="password" autocomplete="new-password" :aria-invalid="!!errores.confirmacion" />
+      <input id="confirmacion" v-model="form.confirmacion" :type="mostrarPassword ? 'text' : 'password'" autocomplete="new-password" :aria-invalid="!!errores.confirmacion" />
       <small v-if="errores.confirmacion" class="campo-error">{{ errores.confirmacion }}</small>
 
+      <label class="mostrar-password"><input type="checkbox" v-model="mostrarPassword" /> Mostrar contraseñas</label>
       <button type="submit" :disabled="cargando">{{ cargando ? 'Creando cuenta…' : 'Crear cuenta' }}</button>
     </form>
 
@@ -73,6 +75,7 @@ async function enviar() {
 </template>
 
 <style scoped>
+.mostrar-password { display: flex; align-items: center; gap: 0.5rem; font-weight: normal; }
 form { display: flex; flex-direction: column; gap: 0.4rem; }
 label { font-weight: 600; margin-top: 0.5rem; }
 input { padding: 0.6rem 0.7rem; border: 1px solid var(--borde); border-radius: 8px; font: inherit; }

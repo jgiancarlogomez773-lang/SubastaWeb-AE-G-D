@@ -37,6 +37,19 @@ public class LocalImageStorage implements ImageStorage {
     }
 
     @Override
+    public byte[] read(String name) {
+        Path path = root.resolve(name).normalize();
+        if (!path.getParent().equals(root) || !Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            throw new com.subastaweb.domain.DomainException(com.subastaweb.domain.ErrorCode.AUCTION_NOT_PUBLIC, "Imagen no disponible.");
+        }
+        try {
+            return Files.readAllBytes(path);
+        } catch (IOException e) {
+            throw new UncheckedIOException("No se pudo leer la imagen", e);
+        }
+    }
+
+    @Override
     public void delete(String name) {
         try {
             Files.deleteIfExists(root.resolve(name));

@@ -11,6 +11,7 @@ const router = useRouter()
 const email = ref('')
 const password = ref('')
 const cargando = ref(false)
+const mostrarPassword = ref(false)
 const error = ref('')
 const tocado = ref(false)
 
@@ -22,6 +23,7 @@ const errorEmail = computed(() => {
 const errorPassword = computed(() => (password.value ? '' : 'La contraseña es obligatoria.'))
 
 async function enviar() {
+  if (cargando.value) return
   tocado.value = true
   error.value = ''
   if (errorEmail.value || errorPassword.value) return
@@ -55,9 +57,10 @@ async function enviar() {
       <small v-if="tocado && errorEmail" class="campo-error">{{ errorEmail }}</small>
 
       <label for="password">Contraseña</label>
-      <input id="password" v-model="password" type="password" autocomplete="current-password" :aria-invalid="tocado && !!errorPassword" />
+      <input id="password" v-model="password" :type="mostrarPassword ? 'text' : 'password'" autocomplete="current-password" :aria-invalid="tocado && !!errorPassword" />
       <small v-if="tocado && errorPassword" class="campo-error">{{ errorPassword }}</small>
 
+      <label class="mostrar-password"><input type="checkbox" v-model="mostrarPassword" /> Mostrar contraseña</label>
       <button type="submit" :disabled="cargando">{{ cargando ? 'Ingresando…' : 'Iniciar sesión' }}</button>
     </form>
 
@@ -67,6 +70,7 @@ async function enviar() {
 </template>
 
 <style scoped>
+.mostrar-password { display: flex; align-items: center; gap: 0.5rem; font-weight: normal; }
 form { display: flex; flex-direction: column; gap: 0.4rem; }
 label { font-weight: 600; margin-top: 0.5rem; }
 input { padding: 0.6rem 0.7rem; border: 1px solid var(--borde); border-radius: 8px; font: inherit; }
