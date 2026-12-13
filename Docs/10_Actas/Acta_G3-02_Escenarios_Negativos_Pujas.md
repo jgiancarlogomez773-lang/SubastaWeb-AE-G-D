@@ -10,13 +10,13 @@
 | --- | --- | --- | --- |
 | EN-01 | Visitante intenta pujar | La oferta no se registra | 401 `AUTH_REQUIRED` |
 | EN-02 | El vendedor intenta pujar en su publicación | La oferta no se registra | 403 `SELF_BID_NOT_ALLOWED` |
-| EN-03 | Usuario usa un monto menor al precio inicial | La oferta no se registra | 422 `VALIDATION_ERROR` o 422 `BID_TOO_LOW` |
+| EN-03 | Usuario usa un monto menor al precio inicial | La oferta no se registra | 409 `BID_BELOW_MINIMUM` |
 | EN-04 | Usuario usa un monto menor al líder más COP 1.000 | La oferta no se registra | 409 `BID_BELOW_MINIMUM` |
 | EN-05 | Dos usuarios pujan simultáneamente por debajo del nuevo mínimo | Solo persiste la puja válida que ganó la carrera | 201 para la válida; 409 para las rechazadas |
 | EN-06 | Otra persona supera el mínimo mientras la oferta está pendiente | El cliente recibe conflicto y debe refrescar el precio | 409 `BID_BELOW_MINIMUM` |
 | EN-07 | Se intenta pujar después de `ends_at`, aunque el cierre aún no haya corrido | La oferta no se registra | 409 `AUCTION_CLOSED` |
 | EN-08 | El reloj del navegador está desfasado | La hora local no modifica la decisión | Se usa `serverTime` y `endsAt` del servidor |
-| EN-09 | Se intenta pujar sobre una subasta PENDIENTE, RECHAZADA o FINALIZADA | La oferta no se registra | 409 `AUCTION_CLOSED` o `AUCTION_NOT_ACTIVE` |
+| EN-09 | Se intenta pujar sobre una subasta PENDIENTE, RECHAZADA o FINALIZADA | La oferta no se registra | PENDIENTE o RECHAZADA: 404 `AUCTION_NOT_PUBLIC` (no se revela que existe). FINALIZADA: 409 `AUCTION_CLOSED` |
 | EN-10 | Se intenta pujar una cantidad no entera, negativa o vacía | La oferta no se registra | 422 `VALIDATION_ERROR` |
 | EN-11 | La carga del detalle falla por red | No se muestra un temporizador inexacto como válido | Estado de carga/error y botón Reintentar |
 | EN-12 | Falla el envío de una oferta por red | La oferta no se marca como registrada | Error visual y posibilidad de reintentar |
@@ -69,3 +69,11 @@ Las verificaciones SQL de concurrencia y cierre ya tienen cobertura en `base-de-
 | Rol | Responsable | Fecha | Aprobado |
 | --- | --- | --- | --- |
 | PO-02 | PO-02 | | [ ] |
+| Product Owner | PO-01 | 13/12/2026 | [x] |
+
+## 5. Cambios aprobados
+
+| Fecha | Cambio | Decide |
+| --- | --- | --- |
+| 13/12/2026 | EN-03 responde 409 `BID_BELOW_MINIMUM`, igual que G3-01 (decisión 3). | PO-01 |
+| 13/12/2026 | EN-09 responde 404 `AUCTION_NOT_PUBLIC` en subastas PENDIENTE o RECHAZADA y 409 `AUCTION_CLOSED` en FINALIZADA. | PO-01 |
