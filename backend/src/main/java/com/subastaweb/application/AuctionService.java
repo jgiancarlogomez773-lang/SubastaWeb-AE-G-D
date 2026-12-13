@@ -1,7 +1,15 @@
 package com.subastaweb.application;
+
+import com.subastaweb.api.dto.AuctionResultResponse;
 import com.subastaweb.application.UpdateAuctionCommand;
 
 import com.subastaweb.domain.Auction;
+import com.subastaweb.domain.AuctionRules;
+import com.subastaweb.domain.Bid;
+import com.subastaweb.domain.User;
+import com.subastaweb.persistence.BidRepository;
+import com.subastaweb.persistence.UserRepository;
+import java.time.Instant;
 import com.subastaweb.domain.AuctionImage;
 import com.subastaweb.domain.Role;
 import com.subastaweb.domain.AuctionRules;
@@ -40,27 +48,27 @@ public class AuctionService {
     private final ImageStorage storage;
     private final ModerationReviewRepository moderationReviews;
     private final AuctionStatusEventRepository statusEvents;
-
+    private final BidRepository bids;
     public AuctionService(AuctionRepository auctions,
             AuctionImageRepository auctionImages,
-            UserRepository users,
+                            UserRepository users,
             CategoryRepository categories,
             ImageStorage storage,
             ModerationReviewRepository moderationReviews,
-            AuctionStatusEventRepository statusEvents) {
+            AuctionStatusEventRepository statusEvents,
+            BidRepository bids) {
         this.auctions = auctions;
         this.auctionImages = auctionImages;
         this.users = users;
         this.categories = categories;
         this.storage = storage;
+        this.bids = bids;
         this.moderationReviews = moderationReviews;
         this.statusEvents = statusEvents;
     }
 
-<<<<<<< HEAD
-=======
     /**
-     * HU-07: consulta las subastas pendientes para la bandeja de moderación ADMIN.
+     * HU-07: consulta las subastas pendientes para la bandeja de moderaciÃƒÆ’Ã‚Â³n ADMIN.
      */
     @Transactional(readOnly = true)
     public List<Auction> getPendingAuctions(String title, Long categoryId) {
@@ -75,9 +83,8 @@ public class AuctionService {
     }
 
     /**
-     * HU-08 / T2-12: procesa y registra la decisión de moderación.
+     * HU-08 / T2-12: procesa y registra la decisiÃƒÆ’Ã‚Â³n de moderaciÃƒÆ’Ã‚Â³n.
      */
->>>>>>> origin/main
     @Transactional
     public Auction reviewAuction(
             Long auctionId,
@@ -89,13 +96,13 @@ public class AuctionService {
         if (reviewerId == null) {
             throw new DomainException(
                     ErrorCode.AUTH_REQUIRED,
-                    "La sesión del administrador no es válida.");
+                    "La sesion del administrador no es valida.");
         }
 
         User reviewer = users.findById(reviewerId)
                 .orElseThrow(() -> new DomainException(
                         ErrorCode.AUTH_REQUIRED,
-                        "La sesión del administrador no es válida."));
+                        "La sesion del administrador no es valida."));
 
         if (reviewer.getRole() != Role.ADMIN) {
             throw new DomainException(
@@ -106,13 +113,13 @@ public class AuctionService {
         if (decision == null || reviewRound == null || contentVersion == null) {
             throw new DomainException(
                     ErrorCode.VALIDATION_ERROR,
-                    "Faltan datos para procesar la moderación.");
+                    "Faltan datos para procesar la moderacion.");
         }
 
         if (reviewRound < 1 || contentVersion < 1) {
             throw new DomainException(
                     ErrorCode.VALIDATION_ERROR,
-                    "La ronda y la versión deben ser mayores que cero.");
+                    "La ronda y la version deben ser mayores que cero.");
         }
 
         String normalizedReason = reason == null ? null : reason.trim();
@@ -138,7 +145,7 @@ public class AuctionService {
                 || auction.getContentVersion() != contentVersion) {
             throw new DomainException(
                     ErrorCode.MODERATION_CONFLICT,
-                    "La ronda o versión del contenido ya cambió.");
+                    "La ronda o version del contenido ya cambio.");
         }
 
         if (auction.getStatus() != AuctionStatus.PENDIENTE_REVISION
@@ -146,7 +153,7 @@ public class AuctionService {
                         auctionId, reviewRound)) {
             throw new DomainException(
                     ErrorCode.MODERATION_CONFLICT,
-                    "La subasta ya no está pendiente de revisión.");
+                    "La subasta ya no esta pendiente de revision.");
         }
 
         Instant decisionTime = Instant.now();
@@ -154,10 +161,13 @@ public class AuctionService {
         AuctionEventType eventType;
 
         if (decision == ModerationDecision.APROBAR) {
-            auction.approve(decisionTime);
+                auction.setStatus(AuctionStatus.ACTIVA);
+            auction.setStartsAt(decisionTime);
+            auction.setEndsAt(decisionTime.plusSeconds((long) auction.getDurationHours() * 3600L));
             eventType = AuctionEventType.APROBADA;
         } else {
-            auction.reject();
+                auction.setStatus(AuctionStatus.RECHAZADA);
+            auction.setRejectedContentVersion(contentVersion);
             eventType = AuctionEventType.RECHAZADA;
         }
 
@@ -189,7 +199,7 @@ public class AuctionService {
         if (sellerId == null) {
             throw new DomainException(
                     ErrorCode.AUTH_REQUIRED,
-                    "Sesión no válida.");
+                    "Sesion no valida.");
         }
         User seller = users.findById(sellerId)
                 .orElseThrow(() -> new DomainException(ErrorCode.AUTH_REQUIRED, "Sesion no valida."));
@@ -219,7 +229,6 @@ public class AuctionService {
         return auction;
     }
 
-<<<<<<< HEAD
     @Transactional(readOnly = true)
     public List<Auction> findMine(Long sellerId) {
         if (sellerId == null || !users.existsById(sellerId)) {
@@ -228,14 +237,32 @@ public class AuctionService {
         return auctions.findBySeller_IdOrderByCreatedAtDesc(sellerId);
     }
 
-    private void validateFields(String title, String description, int durationHours) {
-        List<FieldIssue> issues = new ArrayList<>();
-        if (title.length() < TITLE_MIN || title.length() > TITLE_MAX) {
-            issues.add(new FieldIssue("title", "El titulo debe tener entre 5 y 120 caracteres."));
+    @Transactional(readOnly = true)
+    public List<com.subastaweb.api.dto.AuctionResponse> findMineResponses(Long sellerId) {
+        List<Auction> mine = findMine(sellerId);
+        return mine.stream()
+                .map(auction -> com.subastaweb.api.dto.AuctionResponse.from(auction, resolveLatestRejectionReason(auction)))
+                .toList();
+    }
+
+    private String resolveLatestRejectionReason(Auction auction) {
+        if (auction == null || auction.getId() == null || auction.getStatus() != com.subastaweb.domain.AuctionStatus.RECHAZADA) {
+            return null;
         }
-        if (description.length() < DESCRIPTION_MIN || description.length() > DESCRIPTION_MAX) {
-            issues.add(new FieldIssue("description", "La descripcion debe tener entre 20 y 2000 caracteres."));
-=======
+        List<com.subastaweb.domain.ModerationReview> reviews =
+                moderationReviews.findByAuctionIdOrderByReviewRoundAsc(auction.getId());
+        if (reviews == null || reviews.isEmpty()) {
+            return null;
+        }
+        for (int i = reviews.size() - 1; i >= 0; i--) {
+            com.subastaweb.domain.ModerationReview rev = reviews.get(i);
+            if (rev.getDecision() == com.subastaweb.domain.ModerationDecision.RECHAZAR) {
+                return rev.getReason();
+            }
+        }
+        return reviews.get(reviews.size() - 1).getReason();
+    }
+
     /** Valida las reglas de negocio antes de persistir la subasta. */
     private void validateFields(String title, String description, long price, int durationHours) {
         List<FieldIssue> issues = new ArrayList<>();
@@ -243,40 +270,28 @@ public class AuctionService {
         if (title.length() < AuctionRules.TITLE_MIN
                 || title.length() > AuctionRules.TITLE_MAX) {
             issues.add(new FieldIssue("title",
-                    "El título debe tener entre 5 y 120 caracteres."));
+                    "El titulo debe tener entre 5 y 120 caracteres."));
         }
 
         if (description.length() < AuctionRules.DESCRIPTION_MIN
                 || description.length() > AuctionRules.DESCRIPTION_MAX) {
             issues.add(new FieldIssue("description",
-                    "La descripción debe tener entre 20 y 2000 caracteres."));
->>>>>>> origin/main
+                    "La descripcion debe tener entre 20 y 2000 caracteres."));
         }
 
         if (price < AuctionRules.MIN_STARTING_PRICE
                 || price > AuctionRules.MAX_STARTING_PRICE) {
             issues.add(new FieldIssue("startingPrice",
-                    "El precio inicial está fuera del rango permitido."));
+                    "El precio inicial esta fuera del rango permitido."));
         }
 
         if (!AuctionRules.isAllowedDuration(durationHours)) {
-<<<<<<< HEAD
             issues.add(new FieldIssue("durationHours", "La duracion debe ser de 24, 48 o 72 horas."));
-=======
-            issues.add(new FieldIssue("durationHours",
-                    "La duración debe ser 24, 48 o 72 horas."));
->>>>>>> origin/main
+
         }
 
         if (!issues.isEmpty()) {
-<<<<<<< HEAD
             throw new DomainException(ErrorCode.VALIDATION_ERROR, "Los datos enviados no son validos.", issues);
-=======
-            throw new DomainException(
-                    ErrorCode.VALIDATION_ERROR,
-                    "Los datos enviados no son válidos.",
-                    issues);
->>>>>>> origin/main
         }
     }
 
@@ -315,7 +330,7 @@ public class AuctionService {
         if (actorId == null || !users.existsById(actorId)) {
             throw new DomainException(ErrorCode.AUTH_REQUIRED, "Sesion no valida.");
         }
-        Auction auction = auctions.findById(auctionId)
+        Auction auction = auctions.findByIdForUpdate(auctionId)
                 .orElseThrow(() -> new DomainException(ErrorCode.AUCTION_NOT_PUBLIC, "La subasta no existe."));
 
         if (!auction.getSeller().getId().equals(actorId)) {
@@ -329,10 +344,10 @@ public class AuctionService {
         String nextTitle = cmd.title() != null ? cmd.title().trim() : auction.getTitle();
         String nextDescription = cmd.description() != null ? cmd.description().trim() : auction.getDescription();
         Long nextCategoryId = cmd.categoryId() != null ? cmd.categoryId() : auction.getCategory().getId();
-        long nextStartingPrice = cmd.startingPrice() != null ? cmd.startingPrice() : auction.getStartingPrice();
+        long nextStartingPrice = cmd.startingPrice() != null ? cmd.startingPrice() : auction.getStartingPrice().longValueExact();
         int nextDurationHours = cmd.durationHours() != null ? cmd.durationHours() : auction.getDurationHours();
 
-        validateFields(nextTitle, nextDescription, nextDurationHours);
+        validateFields(nextTitle, nextDescription, nextStartingPrice, nextDurationHours);
 
         Category nextCategory = categories.findByIdAndActiveTrue(nextCategoryId)
                 .orElseThrow(() -> new DomainException(ErrorCode.VALIDATION_ERROR,
@@ -342,7 +357,7 @@ public class AuctionService {
         boolean changed = !nextTitle.equals(auction.getTitle())
                 || !nextDescription.equals(auction.getDescription())
                 || !nextCategory.getId().equals(auction.getCategory().getId())
-                || nextStartingPrice != auction.getStartingPrice()
+                || nextStartingPrice != auction.getStartingPrice().longValueExact()
                 || nextDurationHours != auction.getDurationHours();
 
         if (changed) {
@@ -356,7 +371,7 @@ public class AuctionService {
         if (actorId == null || !users.existsById(actorId)) {
             throw new DomainException(ErrorCode.AUTH_REQUIRED, "Sesion no valida.");
         }
-        Auction auction = auctions.findById(auctionId)
+        Auction auction = auctions.findByIdForUpdate(auctionId)
                 .orElseThrow(() -> new DomainException(ErrorCode.AUCTION_NOT_PUBLIC, "La subasta no existe."));
 
         if (!auction.getSeller().getId().equals(actorId)) {
@@ -377,5 +392,68 @@ public class AuctionService {
 
         auction.markResubmitted();
         return auctions.save(auction);
+    }
+
+    @Transactional
+    public Bid placeBid(Long auctionId, Long bidderId, long amount) {
+        if (bidderId == null) {
+            throw new DomainException(ErrorCode.AUTH_REQUIRED, "Debes iniciar sesion para ofertar.");
+        }
+        Auction auction = auctions.findByIdForUpdate(auctionId)
+                .orElseThrow(() -> new DomainException(ErrorCode.VALIDATION_ERROR, "La subasta solicitada no existe."));
+        User bidder = users.findById(bidderId)
+                .orElseThrow(() -> new DomainException(ErrorCode.AUTH_REQUIRED, "Usuario ofertante no encontrado."));
+
+        Long highestBid = bids.findHighestAmountByAuctionId(auction.getId()).orElse(null);
+        AuctionRules.validateBid(auction, bidderId, amount, highestBid, Instant.now());
+
+        Bid bid = new Bid(auction, bidder, amount);
+        return bids.save(bid);
+    }
+
+    public AuctionResultResponse getAuctionResult(Long auctionId) {
+        if (auctionId == null || auctionId <= 0) {
+            throw new DomainException(ErrorCode.VALIDATION_ERROR, "El identificador de la subasta no es valido.");
+        }
+        Auction auction = auctions.findById(auctionId)
+                .orElseThrow(() -> new DomainException(ErrorCode.VALIDATION_ERROR, "La subasta solicitada no existe."));
+
+        var topBidOpt = bids.findTopByAuctionIdOrderByAmountDescIdDesc(auctionId);
+        if (topBidOpt.isEmpty()) {
+            return new AuctionResultResponse(
+                    auction.getId(),
+                    auction.getStatus(),
+                    null,
+                    null,
+                    "Sin ofertas"
+            );
+        }
+
+        var topBid = topBidOpt.get();
+        String alias = buildAnonymousAlias(topBid.getBidder());
+        return new AuctionResultResponse(
+                auction.getId(),
+                auction.getStatus(),
+                alias,
+                topBid.getAmount(),
+                "Ganador asignado"
+        );
+    }
+
+    private String buildAnonymousAlias(com.subastaweb.domain.User bidder) {
+        if (bidder == null) {
+            return "Postor";
+        }
+        String name = bidder.getFullName();
+        if (name != null && !name.isBlank()) {
+            String trimmed = name.trim();
+            int spaceIdx = trimmed.indexOf(' ');
+            String firstName = spaceIdx > 0 ? trimmed.substring(0, spaceIdx) : trimmed;
+            String initial = firstName.substring(0, 1).toUpperCase();
+            Long id = bidder.getId();
+            return id != null ? initial + "***#" + id : initial + "***";
+        }
+        Long id = bidder.getId();
+        return id != null ? "Postor#" + id : "Postor";
     }
 }

@@ -7,6 +7,12 @@ import com.subastaweb.application.UpdateAuctionCommand;
 import com.subastaweb.api.dto.UpdateAuctionRequest;
 
 import com.subastaweb.api.dto.AuctionResponse;
+import com.subastaweb.api.dto.AuctionResultResponse;
+import com.subastaweb.api.error.ApiError;
+import com.subastaweb.security.RequestIdFilter;
+import jakarta.servlet.http.HttpServletRequest;
+import com.subastaweb.api.dto.BidRequest;
+import com.subastaweb.domain.Bid;
 import com.subastaweb.api.dto.CreateAuctionForm;
 import com.subastaweb.api.dto.PageResponse;
 import com.subastaweb.api.dto.PublicAuctionDetail;
@@ -15,14 +21,12 @@ import com.subastaweb.application.AuctionCatalogService;
 import com.subastaweb.application.AuctionService;
 import com.subastaweb.application.CreateAuctionCommand;
 import com.subastaweb.domain.Auction;
+import com.subastaweb.domain.ErrorCode;
 import com.subastaweb.security.SessionUser;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
-<<<<<<< HEAD
-=======
 import org.springframework.data.domain.Page;
->>>>>>> origin/main
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -76,13 +80,16 @@ public class AuctionController {
     }
 
     @GetMapping("/mine")
-    public ResponseEntity<List<AuctionResponse>> mine(@AuthenticationPrincipal SessionUser user) {
+    public ResponseEntity<?> mine(@AuthenticationPrincipal SessionUser user, HttpServletRequest request) {
         if (user == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            ApiError error = new ApiError(
+                    ErrorCode.AUTH_REQUIRED.name(),
+                    "Autenticacion requerida.",
+                    RequestIdFilter.currentId(request),
+                    List.of());
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);
         }
-        List<AuctionResponse> mine = auctionService.findMine(user.id()).stream()
-                .map(AuctionResponse::from)
-                .toList();
+        List<AuctionResponse> mine = auctionService.findMineResponses(user.id());
         return ResponseEntity.ok(mine);
     }
 
@@ -111,5 +118,22 @@ public class AuctionController {
         }
         Auction resubmitted = auctionService.resubmit(user.id(), id, contentVersion);
         return ResponseEntity.ok(AuctionResponse.from(resubmitted));
+    }
+
+    @PostMapping("/{id}/bids")
+    public ResponseEntity<Bid> placeBid(
+            @PathVariable Long id,
+            @Valid @RequestBody BidRequest request,
+            @AuthenticationPrincipal SessionUser user) {
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        Bid created = auctionService.placeBid(id, user.id(), request.amount());
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @GetMapping("/{id}/result")
+    public AuctionResultResponse getAuctionResult(@PathVariable Long id) {
+        return auctionService.getAuctionResult(id);
     }
 }
