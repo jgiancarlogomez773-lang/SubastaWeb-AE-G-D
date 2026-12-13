@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { sesion } from '../stores/sesion'
 import { registrarPuja } from '../services/pujas'
+import { obtenerMisSolicitudes } from '../services/subastas'
+import { usarMock } from '../services/auth'
 import { calcularMinimoPuja, esSubastaPropia, montoCop, restante, tipoErrorPuja } from '../services/estadoPujas.js'
 
 const props = defineProps({
@@ -17,14 +19,18 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['actualizar', 'cerrada', 'privada'])
+const emit = defineEmits(['actualizar', 'aceptada', 'cerrada', 'privada'])
 
 const route = useRoute()
 
 const montoInput = ref('')
 const enviando = ref(false)
-const errorValidacion = ref('')
+const errorValidacion = computed(() => validarMontoLocal(montoCop(montoInput.value)))
 const alertaServidor = ref(null)
+const ultimoAceptado = ref(null)
+const propiedad = ref('pendiente')
+const reintento = ref(0)
+let contexto = 0
 
 const moneda = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -36,7 +42,7 @@ const estaFinalizada = computed(
   () => props.subasta?.status === 'FINALIZADA' || Boolean(props.tiempoVencido)
 )
 
-const esPropia = computed(() => alertaServidor.value?.tipo === 'propia' || esSubastaPropia(props.subasta, sesion.usuario))
+const esPropia = computed(() => propiedad.value === 'propia' || alertaServidor.value?.tipo === 'propia')
 
 const tieneSesion = computed(() => Boolean(sesion.usuario))
 
@@ -54,12 +60,12 @@ const referenciaMinimoTexto = computed(() => {
 
 const formularioBloqueado = computed(
   () => enviando.value || estaFinalizada.value || esPropia.value || !tieneSesion.value
-    || sesion.usuario.role !== 'USER' || props.desactualizada || !Number.isFinite(montoMinimo.value)
+    || sesion.usuario.role !== 'USER' || propiedad.value !== 'ajena'
+    || props.desactualizada || !Number.isFinite(montoMinimo.value)
     || ['permiso', 'sesion'].includes(alertaServidor.value?.tipo)
 )
 
 function limpiarMensajes() {
-  errorValidacion.value = ''
   alertaServidor.value = null
 }
 
@@ -78,20 +84,45 @@ function sumarIncremento(extra) {
   establecerMonto(base + extra)
 }
 
+// El importe solo se inicializa al cambiar de subasta o de sesión.
 watch(
-  () => props.subasta?.id,
-  () => {
+  [() => props.subasta.id, () => sesion.usuario],
+  (_, __, invalidar) => {
+    invalidar(() => { contexto++ })
+    enviando.value = false
+    ultimoAceptado.value = null
     limpiarMensajes()
     montoInput.value = String(montoMinimo.value)
   },
   { immediate: true }
 )
 
-watch(montoMinimo, (actual, anterior) => {
-  if (montoCop(montoInput.value) === anterior || ['409', 'exito'].includes(alertaServidor.value?.tipo)) {
-    montoInput.value = String(actual)
-  }
-})
+watch(
+  [() => props.subasta.id, () => sesion.usuario, estaFinalizada, reintento],
+  async ([id, usuario, finalizada], _, invalidar) => {
+    propiedad.value = 'pendiente'
+    if (finalizada || usuario?.role !== 'USER') return
+    if (usarMock) {
+      propiedad.value = esSubastaPropia(props.subasta, usuario) ? 'propia' : 'ajena'
+      return
+    }
+    // La API filtra por sesión. Conservar solo la pertenencia de esta subasta.
+    let vigente = true
+    invalidar(() => { vigente = false })
+    try {
+      const propias = await obtenerMisSolicitudes()
+      if (!vigente) return
+      if (!Array.isArray(propias) || propias.some(item => item?.id == null)) {
+        propiedad.value = 'error'
+        return
+      }
+      propiedad.value = propias.some(item => String(item.id) === String(id)) ? 'propia' : 'ajena'
+    } catch {
+      if (vigente) propiedad.value = 'error'
+    }
+  },
+  { immediate: true }
+)
 
 function validarMontoLocal(valorNumero) {
   if (!Number.isFinite(valorNumero) || valorNumero <= 0) {
@@ -101,34 +132,38 @@ function validarMontoLocal(valorNumero) {
     return 'El monto debe ser un número entero en COP.'
   }
   if (valorNumero < montoMinimo.value) {
-    return `Tu oferta debe ser de al menos ${moneda.format(montoMinimo.value)} COP.`
+    return `El importe es insuficiente para una nueva oferta. Elige al menos ${moneda.format(montoMinimo.value)} COP.`
+  }
+  if (valorNumero === ultimoAceptado.value) {
+    return 'Ya registraste este importe. Espera el mínimo actualizado para volver a ofertar.'
   }
   return ''
 }
 
 async function manejarEnvio() {
   if (formularioBloqueado.value) return
-  limpiarMensajes()
   if (!(restante(props.subasta) > 0)) {
     emit('actualizar')
     return
   }
   const valorNumero = montoCop(montoInput.value)
-  const msgLocal = validarMontoLocal(valorNumero)
-  if (msgLocal) {
-    errorValidacion.value = msgLocal
-    return
-  }
+  if (validarMontoLocal(valorNumero)) return
+  limpiarMensajes()
+  const turno = contexto
 
   enviando.value = true
   try {
     await registrarPuja(props.subasta.id, { amount: valorNumero, subasta: props.subasta })
+    if (turno !== contexto) return
+    ultimoAceptado.value = valorNumero
     alertaServidor.value = {
       tipo: 'exito',
       texto: `Oferta registrada por ${moneda.format(valorNumero)} COP.`,
     }
+    emit('aceptada', valorNumero)
     emit('actualizar')
   } catch (e) {
+    if (turno !== contexto) return
     const tipo = tipoErrorPuja(e)
     const mensajes = {
       '422': e.message || 'Revisa el importe de la oferta.',
@@ -144,13 +179,16 @@ async function manejarEnvio() {
     if (tipo === 'privada' || tipo === 'cerrada') emit(tipo)
     else if (['409', '422', 'red'].includes(tipo)) emit('actualizar')
   } finally {
-    enviando.value = false
+    if (turno === contexto) enviando.value = false
   }
 }
 </script>
 
 <template>
   <div class="caja-puja" aria-live="polite">
+    <div v-if="alertaServidor?.tipo === 'exito'" class="alerta-estado alerta-exito" role="status">
+      <strong>{{ alertaServidor.texto }}</strong>
+    </div>
     <div v-if="estaFinalizada" class="alerta-estado alerta-cerrada" role="status">
       <strong>Subasta finalizada</strong>
       <span>Esta subasta ya terminó; no se aceptan más ofertas.</span>
@@ -170,16 +208,16 @@ async function manejarEnvio() {
       Solo las cuentas de comprador pueden ofertar.
     </div>
 
+    <div v-else-if="propiedad === 'pendiente'" role="status">Comprobando si puedes ofertar…</div>
+    <div v-else-if="propiedad === 'error'" role="alert">
+      No pudimos comprobar si puedes ofertar.
+      <button type="button" @click="reintento++">Reintentar</button>
+    </div>
     <div v-else-if="esPropia" class="alerta-estado alerta-error" role="alert">
       <strong>No puedes ofertar en tu propia subasta.</strong>
     </div>
 
-    <div
-      v-else-if="alertaServidor"
-      class="alerta-estado"
-      :class="alertaServidor.tipo === 'exito' ? 'alerta-exito' : 'alerta-error'"
-      :role="alertaServidor.tipo === 'exito' ? 'status' : 'alert'"
-    >
+    <div v-else-if="alertaServidor && alertaServidor.tipo !== 'exito'" class="alerta-estado alerta-error" role="alert">
       <strong>{{ alertaServidor.texto }}</strong>
     </div>
 
@@ -193,6 +231,7 @@ async function manejarEnvio() {
           v-model="montoInput"
           type="text"
           inputmode="numeric"
+          :aria-describedby="errorValidacion ? 'minimo-cop error-cop' : 'minimo-cop'"
           :disabled="formularioBloqueado"
           :aria-invalid="Boolean(errorValidacion || alertaServidor?.tipo === '422' || alertaServidor?.tipo === '409')"
           class="campo-oferta"
@@ -200,11 +239,11 @@ async function manejarEnvio() {
         />
       </div>
 
-      <p class="ayuda-minimo">
+      <p id="minimo-cop" class="ayuda-minimo">
         Mínimo <strong>{{ moneda.format(montoMinimo) }} COP</strong> ({{ referenciaMinimoTexto }}).
       </p>
 
-      <p v-if="errorValidacion" class="mensaje-validacion" role="alert">
+      <p v-if="errorValidacion" id="error-cop" class="mensaje-validacion" role="alert">
         {{ errorValidacion }}
       </p>
 
@@ -239,7 +278,7 @@ async function manejarEnvio() {
         type="submit"
         class="btn-ofertar"
         :class="{ 'btn-finalizada': estaFinalizada }"
-        :disabled="formularioBloqueado"
+        :disabled="formularioBloqueado || Boolean(errorValidacion)"
       >
         <template v-if="estaFinalizada">Subasta finalizada</template>
         <template v-else-if="enviando">Enviando oferta…</template>
@@ -279,6 +318,12 @@ async function manejarEnvio() {
 
 .fila-input:focus-within {
   border-color: var(--primario);
+}
+
+.caja-puja button:focus-visible,
+.fila-input:focus-within {
+  outline: 2px solid var(--primario);
+  outline-offset: 3px;
 }
 
 .prefijo-cop {

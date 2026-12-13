@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { sesion } from '../stores/sesion'
 import { obtenerDetallePublico } from '../services/subastas'
 import { usarMock } from '../services/auth'
 import { obtenerHistorialOfertas } from '../services/pujas'
@@ -20,6 +21,7 @@ const aviso = ref('')
 const errorHistorial = ref(false)
 const noDisponible = ref(false)
 const cerrada = ref(false)
+const recibo = ref(null)
 const mostrarTodoHistorial = ref(false)
 const ahora = ref(performance.now())
 let revision = 0
@@ -146,6 +148,7 @@ function trasOferta() {
   actualizar(0, true)
 }
 
+watch([() => route.params.id, () => sesion.usuario], () => { recibo.value = null })
 watch(() => route.params.id, cargarDetalle, { immediate: true })
 onBeforeUnmount(() => {
   revision++
@@ -164,6 +167,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-else-if="error" class="estado-caja" :class="{ 'error-caja': !noDisponible }" role="alert">
+      <p v-if="recibo != null">Oferta registrada por {{ moneda.format(recibo) }} COP.</p>
       <h2>{{ noDisponible ? 'Subasta no disponible' : 'Error al cargar' }}</h2>
       <p>{{ error }}</p>
       <div class="acciones-estado">
@@ -263,6 +267,7 @@ onBeforeUnmount(() => {
             :subasta="subasta"
             :tiempo-vencido="tiempoVencido"
             :desactualizada="Boolean(aviso)"
+            @aceptada="recibo = $event"
             @actualizar="trasOferta"
             @cerrada="cerrada = true; trasOferta()"
             @privada="ocultar"
@@ -286,9 +291,9 @@ onBeforeUnmount(() => {
             No pudimos actualizar el historial de ofertas.
             <button type="button" class="btn-secundario" @click="actualizar(pagina)">Reintentar</button>
           </div>
-          <div v-else-if="historialOfertas.length === 0" class="historial-vacio">
-            <strong>Aún no hay ofertas</strong>
-            <span>
+          <div v-else-if="subasta.bidsCount === 0" class="historial-vacio" role="status">
+            <strong>{{ estadoVisible === 'FINALIZADA' ? 'Esta subasta terminó sin ofertas' : 'Aún no hay ofertas' }}</strong>
+            <span v-if="estadoVisible === 'ACTIVA'">
               El precio actual es el precio inicial: {{ moneda.format(Number(subasta.startingPrice || 0)) }} COP.
             </span>
           </div>

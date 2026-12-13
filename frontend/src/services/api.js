@@ -24,6 +24,7 @@ export function registrarSesionExpirada(fn) {
 export async function pedir(metodo, ruta, cuerpo) {
   const cabeceras = { Accept: 'application/json' }
   const opciones = { method: metodo, headers: cabeceras, credentials: 'same-origin' }
+  if (ruta === '/auctions/mine') opciones.cache = 'no-store'
   if (cuerpo instanceof FormData) {
     opciones.body = cuerpo
   } else if (cuerpo !== undefined) {
