@@ -18,10 +18,10 @@ npm run build
 
 ### Datos simulados o API real
 
-Por defecto el frontend usa datos simulados (mock contractual). Para usar la API real:
+La API real está activa por defecto. Para usarla en desarrollo, sigue estos pasos.
 
 1. Levanta el backend en `http://localhost:8080` (ver `../backend`).
-2. Crea `frontend/.env.local` con `VITE_USAR_MOCK=false` (hay un ejemplo en `.env.example`).
+2. Si tienes `frontend/.env.local`, comprueba que `VITE_USAR_MOCK=false`. El valor `true` activa la demo simulada.
 3. Reinicia `npm run dev`. El proxy de Vite envía `/api` al backend, así que la cookie de sesión funciona en el mismo origen.
 
 El backend no usa token CSRF: la sesión es una cookie HttpOnly SameSite=Lax.

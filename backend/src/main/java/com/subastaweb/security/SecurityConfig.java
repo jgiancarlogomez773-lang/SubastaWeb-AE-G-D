@@ -78,6 +78,7 @@ public class SecurityConfig {
                                 .hasRole("USER")
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/auctions").hasRole("USER")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auctions/*/bids").hasRole("USER")
                         .requestMatchers("/api/v1/**").authenticated()
                         .anyRequest().denyAll());
         return http.build();

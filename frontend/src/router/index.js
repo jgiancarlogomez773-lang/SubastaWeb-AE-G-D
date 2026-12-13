@@ -14,12 +14,14 @@ const rutas = [
     name: 'detalle-subasta',
     component: () => import('../views/DetalleSubastaView.vue'),
   },
+  /* Reactivar en Sprint 4 al integrar el resultado público (T4-09).
   {
     path: '/subastas/:id/resultado',
     name: 'resultado-subasta',
     component: () => import('../views/ResultadoSubasta.vue'),
     props: true,
   },
+  */
   {
     path: '/publicar',
     name: 'publicar',

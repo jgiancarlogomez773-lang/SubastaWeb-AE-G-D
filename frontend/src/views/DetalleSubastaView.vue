@@ -1,22 +1,45 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { obtenerDetallePublico } from '../services/subastas'
 import { sesion } from '../stores/sesion'
+import { obtenerDetallePublico } from '../services/subastas'
+import { usarMock } from '../services/auth'
+import { obtenerHistorialOfertas } from '../services/pujas'
+import { calcularMinimoPuja, contador, horaOficial, restante, sincronizarPujas, sincronizarReloj } from '../services/estadoPujas.js'
+import FormularioPuja from '../components/FormularioPuja.vue'
 
 const route = useRoute()
 const router = useRouter()
-
 const subasta = ref(null)
+const historialOfertas = ref([])
+const pagina = ref(0)
+const paginas = ref(0)
 const cargando = ref(true)
+const actualizando = ref(false)
 const error = ref('')
+const aviso = ref('')
+const errorHistorial = ref(false)
 const noDisponible = ref(false)
+const cerrada = ref(false)
+const recibo = ref(null)
+const mostrarTodoHistorial = ref(false)
+const ahora = ref(performance.now())
+let revision = 0
+let detener = null
 
 const moneda = new Intl.NumberFormat('es-CO', {
   style: 'currency',
   currency: 'COP',
   maximumFractionDigits: 0,
 })
+
+const plazo = computed(() => cerrada.value ? 0 : restante(subasta.value, ahora.value))
+const tiempoVencido = computed(() => plazo.value === 0)
+const estadoVisible = computed(() => tiempoVencido.value ? 'FINALIZADA' : subasta.value.status)
+const hayOfertas = computed(() => subasta.value.minNextBid > subasta.value.currentPrice)
+const ofertasVisibles = computed(() =>
+  mostrarTodoHistorial.value ? historialOfertas.value : historialOfertas.value.slice(0, 5)
+)
 
 function formatearFechaHora(iso) {
   if (!iso) return 'No disponible'
@@ -31,52 +54,106 @@ function formatearFechaHora(iso) {
   })
 }
 
-function tiempoRestante(item) {
-  if (!item) return ''
-  if (item.status === 'FINALIZADA') return 'Subasta finalizada'
-  if (!item.endsAt) return `Duración ${item.durationHours || 24} h`
-  const diffMs = new Date(item.endsAt).getTime() - Date.now()
-  if (Number.isNaN(diffMs)) return ''
-  if (diffMs <= 0) return 'Cierre inminente'
-
-  const minutosTotales = Math.floor(diffMs / 60000)
-  const horas = Math.floor(minutosTotales / 60)
-  const minutos = minutosTotales % 60
-  if (horas >= 24) {
-    const dias = Math.floor(horas / 24)
-    const horasResto = horas % 24
-    return `${dias} d ${horasResto} h ${minutos} min`
-  }
-  return `${horas} h ${minutos} min`
+function tiempoRelativo(iso) {
+  const oficial = horaOficial(subasta.value, ahora.value)
+  if (!iso || !Number.isFinite(oficial)) return ''
+  const diffSeg = Math.max(0, Math.floor((oficial - new Date(iso).getTime()) / 1000))
+  if (diffSeg < 60) return 'hace un momento'
+  const min = Math.floor(diffSeg / 60)
+  if (min < 60) return `hace ${min} min`
+  const horas = Math.floor(min / 60)
+  if (horas < 24) return `hace ${horas} h`
+  const dias = Math.floor(horas / 24)
+  return `hace ${dias} d`
 }
 
-async function cargarDetalle(id) {
-  cargando.value = true
-  error.value = ''
-  noDisponible.value = false
+function ocultar() {
+  revision++
+  detener?.()
+  noDisponible.value = true
   subasta.value = null
-
-  try {
-    subasta.value = await obtenerDetallePublico(id)
-  } catch (e) {
-    if (e.status === 404 || e.status === 403) {
-      noDisponible.value = true
-      error.value = 'Esta subasta no existe o aún no está disponible al público.'
-    } else {
-      error.value = 'No pudimos cargar el detalle de la subasta. Inténtalo de nuevo.'
-    }
-  } finally {
-    cargando.value = false
-  }
+  historialOfertas.value = []
+  error.value = 'Esta subasta no existe o aún no está disponible al público.'
+  cargando.value = false
 }
 
-watch(
-  () => route.params.id,
-  (nuevoId) => {
-    if (nuevoId) cargarDetalle(nuevoId)
-  },
-  { immediate: true }
-)
+async function actualizar(page = 0, bloquear = false) {
+  const id = route.params.id
+  const turno = ++revision
+  actualizando.value = true
+  if (bloquear) aviso.value = 'Actualizando la oferta líder…'
+  const inicio = performance.now()
+  const [detalle, historial] = await Promise.allSettled([
+    obtenerDetallePublico(id).then(item => sincronizarReloj(usarMock
+      ? { ...item, serverTime: new Date().toISOString(), minNextBid: calcularMinimoPuja(item) }
+      : item, inicio)),
+    obtenerHistorialOfertas(id, page),
+  ])
+  // Una navegación, una puja o un aviso entre pestañas puede invalidar este sondeo.
+  if (turno !== revision) return
+  actualizando.value = false
+  cargando.value = false
+  if ([detalle, historial].some(r => [403, 404].includes(r.reason?.status))) return ocultar()
+  if (detalle.status === 'rejected') {
+    const mensaje = 'No pudimos actualizar el precio y la hora de la subasta.'
+    if (subasta.value) aviso.value = mensaje
+    else error.value = mensaje
+    return
+  }
+  error.value = ''
+  const item = detalle.value
+  ahora.value = performance.now()
+  aviso.value = restante(item) == null || !Number.isSafeInteger(item.minNextBid)
+    ? 'No pudimos confirmar el plazo o la oferta mínima.' : ''
+  errorHistorial.value = historial.status === 'rejected'
+  if (!errorHistorial.value) {
+    const datos = historial.value
+    pagina.value = datos.page
+    paginas.value = datos.totalPages
+    historialOfertas.value = datos.history
+    item.bidsCount = datos.bidsCount
+    if (usarMock && datos.history.length) {
+      item.currentPrice = datos.history[0].amount
+      item.minNextBid = item.currentPrice + (item.minIncrement || 1000)
+    }
+  }
+  if (subasta.value?.id === item.id && subasta.value.imageUrl === null) item.imageUrl = null
+  subasta.value = item
+  if (item.status === 'FINALIZADA' && !errorHistorial.value) detener?.()
+}
+
+function cargarDetalle() {
+  detener?.()
+  cargando.value = true
+  cerrada.value = false
+  noDisponible.value = false
+  mostrarTodoHistorial.value = false
+  subasta.value = null
+  historialOfertas.value = []
+  error.value = ''
+  const tick = window.setInterval(() => { ahora.value = performance.now() }, 1000)
+  const cancelar = sincronizarPujas(id => {
+    if (id != null && Number(route.params.id) !== id) return
+    if (!actualizando.value || id != null) actualizar(id == null ? pagina.value : 0)
+  })
+  detener = () => {
+    window.clearInterval(tick)
+    cancelar()
+  }
+  actualizar()
+}
+
+function trasOferta() {
+  mostrarTodoHistorial.value = false
+  actualizar(0, true)
+}
+
+watch([() => route.params.id, () => sesion.usuario], () => { recibo.value = null })
+watch(() => route.params.id, cargarDetalle, { immediate: true })
+onBeforeUnmount(() => {
+  revision++
+  detener?.()
+})
 </script>
 
 <template>
@@ -90,6 +167,7 @@ watch(
     </div>
 
     <div v-else-if="error" class="estado-caja" :class="{ 'error-caja': !noDisponible }" role="alert">
+      <p v-if="recibo != null">Oferta registrada por {{ moneda.format(recibo) }} COP.</p>
       <h2>{{ noDisponible ? 'Subasta no disponible' : 'Error al cargar' }}</h2>
       <p>{{ error }}</p>
       <div class="acciones-estado">
@@ -146,23 +224,23 @@ watch(
           </span>
           <span
             class="insignia-estado"
-            :class="subasta.status === 'ACTIVA' ? 'estado-activa' : 'estado-finalizada'"
+            :class="estadoVisible === 'ACTIVA' ? 'estado-activa' : 'estado-finalizada'"
           >
-            {{ subasta.status === 'ACTIVA' ? 'Activa' : 'Finalizada' }}
+            {{ estadoVisible === 'ACTIVA' ? 'Activa' : 'Finalizada' }}
           </span>
         </div>
 
         <h1>{{ subasta.title }}</h1>
 
         <p class="vendedor-publico">
-          Publicado por <strong>{{ subasta.sellerName || subasta.seller?.fullName || 'Vendedor verificado' }}</strong>
+          Publicado por <strong>Vendedor verificado</strong>
         </p>
 
         <div class="panel-puja">
           <div class="fila-precios">
             <div>
               <span class="etiqueta-dato">
-                {{ Number(subasta.bidsCount || 0) > 0 ? 'Puja actual' : 'Precio inicial' }}
+                {{ hayOfertas ? 'Oferta líder' : 'Precio inicial' }}
               </span>
               <strong class="monto-principal">
                 {{ moneda.format(Number(subasta.currentPrice ?? subasta.startingPrice ?? 0)) }} COP
@@ -171,43 +249,84 @@ watch(
 
             <div class="bloque-tiempo">
               <span class="etiqueta-dato">Tiempo restante</span>
-              <strong class="valor-tiempo">{{ tiempoRestante(subasta) }}</strong>
+              <strong class="valor-tiempo">{{ aviso && !tiempoVencido ? 'Sin sincronizar' : contador(plazo) }}</strong>
             </div>
           </div>
 
           <p class="resumen-pujas">
-            Precio base: {{ moneda.format(Number(subasta.startingPrice || 0)) }} COP ·
-            {{ Number(subasta.bidsCount || 0) }} {{ Number(subasta.bidsCount || 0) === 1 ? 'puja registrada' : 'pujas registradas' }}
+            Precio inicial: {{ moneda.format(Number(subasta.startingPrice || 0)) }} COP ·
+            <span v-if="errorHistorial">Cantidad no disponible</span>
+            <span v-else>{{ subasta.bidsCount }} {{ subasta.bidsCount === 1 ? 'puja registrada' : 'pujas registradas' }}</span>
+          </p>
+          <p v-if="aviso" role="status">
+            {{ aviso }}
+            <button v-if="!actualizando" type="button" class="btn-secundario" @click="actualizar()">Reintentar</button>
           </p>
 
-          <div v-if="subasta.status === 'FINALIZADA'" class="caja-finalizada">
-            <p>Esta subasta ya cerró.</p>
-            <button
-              type="button"
-              class="btn-primario"
-              @click="router.push({ name: 'resultado-subasta', params: { id: subasta.id } })"
-            >
-              Ver resultado de la subasta
-            </button>
-          </div>
-
-          <div v-else class="caja-activa-info">
-            <p v-if="!sesion.usuario" class="nota-puja">
-              ¿Quieres participar?
-              <router-link :to="{ name: 'login', query: { redirect: route.fullPath } }">
-                Inicia sesión
-              </router-link>
-              para participar cuando las ofertas estén disponibles.
-            </p>
-            <p v-else class="nota-puja">
-              Subasta abierta. Las ofertas aún no están disponibles.
-            </p>
-          </div>
+          <FormularioPuja
+            :subasta="subasta"
+            :tiempo-vencido="tiempoVencido"
+            :desactualizada="Boolean(aviso)"
+            @aceptada="recibo = $event"
+            @actualizar="trasOferta"
+            @cerrada="cerrada = true; trasOferta()"
+            @privada="ocultar"
+          />
         </div>
 
         <section class="bloque-descripcion">
           <h2>Descripción del artículo</h2>
           <p>{{ subasta.description }}</p>
+        </section>
+
+        <section class="bloque-historial">
+          <div class="cabecera-historial">
+            <h2>Historial de ofertas</h2>
+            <p class="nota-privacidad">
+              Se muestran alias anónimo, importe y fecha/hora; nunca se exponen correos ni identidad privada.
+            </p>
+          </div>
+
+          <div v-if="errorHistorial" class="historial-vacio" role="alert">
+            No pudimos actualizar el historial de ofertas.
+            <button type="button" class="btn-secundario" @click="actualizar(pagina)">Reintentar</button>
+          </div>
+          <div v-else-if="subasta.bidsCount === 0" class="historial-vacio" role="status">
+            <strong>{{ estadoVisible === 'FINALIZADA' ? 'Esta subasta terminó sin ofertas' : 'Aún no hay ofertas' }}</strong>
+            <span v-if="estadoVisible === 'ACTIVA'">
+              El precio actual es el precio inicial: {{ moneda.format(Number(subasta.startingPrice || 0)) }} COP.
+            </span>
+          </div>
+
+          <ul v-else class="lista-historial">
+            <li v-for="(oferta, idx) in ofertasVisibles" :key="oferta.placedAt + idx" class="fila-oferta">
+              <div class="datos-oferta">
+                <div class="monto-y-badge">
+                  <strong>{{ moneda.format(oferta.amount) }} COP</strong>
+                  <span v-if="pagina === 0 && idx === 0 && oferta.amount === subasta.currentPrice" class="badge-lider">Líder</span>
+                </div>
+                <span class="alias-anonimo">{{ oferta.alias || `Postor #${historialOfertas.length - idx}` }}</span>
+              </div>
+              <div class="meta-fecha">
+                <span class="tiempo-oferta">{{ tiempoRelativo(oferta.placedAt) }}</span>
+                <span class="fecha-corta">{{ formatearFechaHora(oferta.placedAt) }}</span>
+              </div>
+            </li>
+          </ul>
+
+          <button
+            v-if="!errorHistorial && historialOfertas.length > 5"
+            type="button"
+            class="btn-secundario btn-ver-mas"
+            @click="mostrarTodoHistorial = !mostrarTodoHistorial"
+          >
+            {{ mostrarTodoHistorial ? 'Ver menos ofertas' : 'Ver más ofertas' }}
+          </button>
+          <nav v-if="!errorHistorial && paginas > 1" aria-label="Páginas del historial" class="acciones-estado">
+            <button class="btn-secundario" :disabled="actualizando || !pagina" @click="actualizar(pagina - 1)">Anterior</button>
+            <span>{{ pagina + 1 }} / {{ paginas }}</span>
+            <button class="btn-secundario" :disabled="actualizando || pagina + 1 >= paginas" @click="actualizar(pagina + 1)">Siguiente</button>
+          </nav>
         </section>
       </div>
     </article>
@@ -391,52 +510,109 @@ watch(
   color: var(--suave);
 }
 
-.caja-finalizada {
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--borde);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
+.bloque-descripcion,
+.bloque-historial {
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  padding: 1.15rem 1.25rem;
 }
 
-.caja-finalizada p {
-  margin: 0;
-  font-weight: 600;
-}
-
-.caja-activa-info {
-  padding: 0.8rem 0.95rem;
-  border-radius: 10px;
-  background: var(--menta);
-  color: var(--menta-texto);
-}
-
-.nota-puja {
-  margin: 0;
-  font-size: 0.9rem;
-}
-
-.nota-puja a {
-  color: inherit;
-  font-weight: 700;
-  text-decoration: underline;
-}
-
-.bloque-descripcion {
-  margin-top: 0.5rem;
-}
-
-.bloque-descripcion h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1.1rem;
+.bloque-descripcion h2,
+.bloque-historial h2 {
+  margin: 0 0 0.45rem;
+  font-size: 1.05rem;
 }
 
 .bloque-descripcion p {
   margin: 0;
   line-height: 1.6;
   color: var(--texto);
+}
+
+.nota-privacidad {
+  margin: 0 0 0.85rem;
+  font-size: 0.84rem;
+  color: var(--suave);
+}
+
+.historial-vacio {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border-radius: 10px;
+  background: var(--fondo);
+  font-size: 0.88rem;
+  color: var(--suave);
+}
+
+.lista-historial {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.fila-oferta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  background: var(--fondo);
+}
+
+.datos-oferta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.monto-y-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.alias-anonimo {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--suave);
+}
+
+.badge-lider {
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--menta);
+  color: var(--menta-texto);
+}
+
+.meta-fecha {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.15rem;
+}
+
+.tiempo-oferta {
+  font-size: 0.82rem;
+  color: var(--suave);
+}
+
+.fecha-corta {
+  font-size: 0.76rem;
+  color: var(--suave);
+}
+
+.btn-ver-mas {
+  margin-top: 0.75rem;
+  width: 100%;
 }
 
 .btn-primario {

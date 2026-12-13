@@ -1,0 +1,331 @@
+SubastaWeb · Evidencia complementaria del Sprint 3 · 13/12/2026
+Rama integracion/recuperacion-sprint-3, commit e0a6824. Windows, Java 17, Maven offline.
+T3-09/10/17/18 (HU-10), T3-11/12/16 (HU-11), T3-13/14/15/18 (HU-12/13).
+No se incorporaron fuentes S4. No se probó el resultado público. Sin aprobación formal implícita.
+
+Reproducción
+------------
+Desde la raíz, con Java 17, Maven con caché disponible, PostgreSQL 16 para Windows
+y sin variables externas que apunten a otra base. Cada ejecución requiere TEMP nuevo.
+Para H2 se usó una copia de backend sin ningún archivo adicional, con el perfil test,
+almacenamiento temporal, sin inicialización de administrador y sin Flyway.
+Comandos equivalentes de PowerShell en un proceso independiente:
+
+$root = Join-Path $env:TEMP ('s3-b-' + [guid]::NewGuid().ToString('N'))
+if (Test-Path $root) { throw 'Directorio preexistente' }
+New-Item -ItemType Directory -Path $root | Out-Null
+git archive --format=zip --output="$root/s3.zip" e0a6824 backend
+tar -xf "$root/s3.zip" -C $root
+Set-Location "$root/backend"
+$env:APP_STORAGE_DIR="$root/storage"
+$env:APP_BOOTSTRAP_ADMIN_EMAIL=$null
+$env:APP_BOOTSTRAP_ADMIN_PASSWORD=$null
+$env:SPRING_APPLICATION_JSON=$null
+$env:SPRING_PROFILES_ACTIVE='test'
+$env:SPRING_DATASOURCE_URL='jdbc:h2:mem:subastaweb;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1'
+$env:SPRING_DATASOURCE_DRIVER_CLASS_NAME='org.h2.Driver'
+$env:SPRING_FLYWAY_ENABLED='false'
+mvn.cmd -o test > "$root/h2-final.log"
+
+PostgreSQL, desde la raíz del repositorio en otro proceso:
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File base-de-datos/pruebas/ejecutar_bloque_b_S3.ps1
+
+El lanzador contiene los comandos completos. Extrae e0a6824 y añade exclusivamente
+backend/src/test/java/com/subastaweb/api/BloqueBPostgresIT.java a esa copia.
+Crea clúster con GUID, autenticación SCRAM, escucha 127.0.0.1 y puerto libre,
+liberando la reserva TCP antes del arranque. Comprueba nombre, usuario, dirección,
+puerto y directorio del clúster antes de CREATE DATABASE y antes de cada Maven.
+Dos bases nuevas, una por fase, con V1-V6, Hibernate validate, sin programador.
+El HTTP real se ejecuta en el proceso de prueba Spring Boot con puerto dinámico.
+El archivo de resultados sin credenciales queda en backend/target/bloque-b.txt
+de la copia. El clúster se detiene en finally. Los directorios son temporales.
+
+Regresión y resultados
+----------------------
+H2 y unitarias. El primer intento PowerShell terminó con 1 al convertir una
+advertencia de la JVM en error de shell. Sin resultado completo de ese intento.
+Repetición separando stderr: Maven 0, BUILD SUCCESS, 26.858 s. 119 pruebas
+en 16 clases, 0 fallos, 0 errores, 0 omitidas. IntegrationTestBase es soporte.
+Los IT PostgreSQL se seleccionan explícitamente, no son parte de la suite H2.
+H2 no ejecuta los triggers. No se trasladó la suite entera a PostgreSQL.
+
+Primer clúster, puerto 53588. BidIntegrationTest y BidTriggerPostgresIT 18/18,
+Maven 0, 17.850 s. BloqueBPostgresIT 1 fallo, Maven y lanzador 1, 12.851 s.
+A/B/C superadas. En la vacía, dos llamadas devolvieron false en vez de una
+transición. La prueba fijaba ends_at con clock_timestamp() y arrancaba Java
+inmediatamente sin constatar vencimiento en ambos relojes. No se midió el
+desfase. La causa temporal es probable, no un defecto productivo demostrado.
+Se corrigió únicamente la precondición del ensayo mediante awaitDeadline,
+sin cambiar las aserciones de unicidad. No se ejecutaron las fases posteriores
+a ese fallo en el primer intento. Registro parcial al final de este documento.
+
+Clúster de repetición, puerto 58511. Flyway 1,2,3,4,5,6 en las dos bases.
+BidIntegrationTest 12 y BidTriggerPostgresIT 6, Maven 0, 42.517 s.
+BloqueBPostgresIT 1 prueba compuesta, Maven 0, 32.956 s. Lanzador 0.
+Ambas fases BUILD SUCCESS, 0 fallos, 0 errores, 0 omitidas.
+Ambos clústeres quedaron detenidos con puertos libres. El puerto HTTP final
+también quedó sin escucha. Los servicios anteriores siguieron activos.
+
+Interpretación de la matriz final
+----------------------------------
+Se crean cuentas sintéticas USER y subastas en la base de laboratorio. Los
+compradores inician sesión por HTTP. Cada fila usa un ordinal local de cliente.
+No se registran cookies ni identificadores internos de usuario. El orden del
+listado es el de los clientes. placedAt indica el orden de aceptación.
+POST /api/v1/auctions/{id}/bids con barrera CyclicBarrier de 20 por escenario.
+A: 50000 todos. B: 50000 + 750*i. C: 61000 + 500*i con i de 0 a 19.
+La primera fila de C es el POST previo de 60000, fuera de la barrera.
+Se contrastaron estado, código de rechazo, cantidad, participante, subasta,
+importe y placedAt de los 201 con SQL, además de líder y mínimo por GET.
+Se acepta cualquier orden compatible con el incremento. En B, 64250 no
+supera 63500 + 1000. El importe propuesto más alto puede perder legítimamente.
+60 concurrentes: 8 HTTP 201 y 52 HTTP 409, sin 500. Con la semilla C, 9 filas.
+Cuatro POST tardíos adicionales dieron 409 AUCTION_CLOSED y cero filas.
+A/B/C y una vacía se cerraron con dos hilos de AuctionClosingService real,
+una transición, un evento sin actor, fecha coincidente con closed_at y
+repetición estable. Máximo 0 en el registro de la vacía significa ganador NULL
+verificado explícitamente. Una quinta subasta comprueba la espera por una
+transacción de BidService aceptada antes del límite. El planificador periódico
+no interviene. La regresión incluye además cierre frente a oferta tardía y
+expiración esperando el bloqueo. No se probó creación o moderación por navegador.
+
+T3-11, T3-12 y T3-16
+--------------------
+Se inspeccionaron BidRepository.java:21-40 y AuctionCatalogService.java:75-141
+de e0a6824. El ensayo reproduce en SQL los filtros, columnas, órdenes, conteo
+y agrupación derivados de JPA. No es captura del SQL emitido por Hibernate.
+La tabla tenía 20010 ofertas, 20000 en la subasta medida, 20 participantes.
+Se mantuvo V6 habilitado y se ejecutó ANALYZE antes de EXPLAIN (ANALYZE,BUFFERS).
+Líder: ix_bids_rank, una fila, sin ordenar, 0.027 ms.
+Historial: 20010 examinadas, 20000 coincidentes, top-N heapsort de 24 para
+devolver 12 con offset 12, 5.135 ms. Conteo: 20010 examinadas, 2.155 ms.
+Alias: 20010 examinadas, agrupación de 20 participantes y quicksort, 3.560 ms.
+Los tres últimos planes utilizan recorrido secuencial. T3-16 había ensayado
+el historial por importe, distinto del orden real por fecha e id descendentes.
+P2: comparar en laboratorio un índice (auction_id, placed_at DESC, id DESC)
+con páginas profundas y varias subastas antes de proponer una migración.
+Evaluar por separado coste de conteo y alias. La concentración de casi toda
+la tabla en una subasta favorece recorridos secuenciales. Una medición con
+buffers calientes no certifica percentiles HTTP ni demuestra un incumplimiento
+de latencia. No se crearon índices ni se modificaron migraciones.
+
+Registro final. Primer bloque de controles antes de la carga, segundo después
+----------------------------------------------------------------------------
+PostgreSQL 16.16 Flyway 1-6. HTTP loopback 65368
+20 sesiones independientes verificadas con /auth/me.
+A | comprador lógico | COP | HTTP | código | filas SQL | placedAt UTC
+A | 1 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 2 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 3 | 50000 | 201 | - | 1 | 2026-12-13T15:02:20.299227Z
+A | 4 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 5 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 6 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 7 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 8 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 9 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 10 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 11 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 12 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 13 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 14 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 15 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 16 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 17 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 18 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 19 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 20 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A concurrentes 201=1 409=19 SQL=1 líder=50000 mínimo=51000
+Cierre doble [true, false] máximo=50000 evento único, repetición estable. Tardía comprador 2 COP 101000 409 AUCTION_CLOSED, SQL=0
+B | comprador lógico | COP | HTTP | código | filas SQL | placedAt UTC
+B | 1 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 2 | 50750 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 3 | 51500 | 201 | - | 1 | 2026-12-13T15:02:20.474143Z
+B | 4 | 52250 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 5 | 53000 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 6 | 53750 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 7 | 54500 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 8 | 55250 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 9 | 56000 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 10 | 56750 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 11 | 57500 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 12 | 58250 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 13 | 59000 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 14 | 59750 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 15 | 60500 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 16 | 61250 | 201 | - | 1 | 2026-12-13T15:02:20.482193Z
+B | 17 | 62000 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 18 | 62750 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 19 | 63500 | 201 | - | 1 | 2026-12-13T15:02:20.502397Z
+B | 20 | 64250 | 409 | BID_BELOW_MINIMUM | 0 | -
+B concurrentes 201=3 409=17 SQL=3 líder=63500 mínimo=64500
+Cierre doble [false, true] máximo=63500 evento único, repetición estable. Tardía comprador 2 COP 114500 409 AUCTION_CLOSED, SQL=0
+C | comprador lógico | COP | HTTP | código | filas SQL | placedAt UTC
+C | 1 | 60000 | 201 | - | 1 | 2026-12-13T15:02:20.600725Z
+C | 1 | 61000 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 2 | 61500 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 3 | 62000 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 4 | 62500 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 5 | 63000 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 6 | 63500 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 7 | 64000 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 8 | 64500 | 201 | - | 1 | 2026-12-13T15:02:20.624140Z
+C | 9 | 65000 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 10 | 65500 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 11 | 66000 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 12 | 66500 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 13 | 67000 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 14 | 67500 | 201 | - | 1 | 2026-12-13T15:02:20.633320Z
+C | 15 | 68000 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 16 | 68500 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 17 | 69000 | 201 | - | 1 | 2026-12-13T15:02:20.644950Z
+C | 18 | 69500 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 19 | 70000 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 20 | 70500 | 201 | - | 1 | 2026-12-13T15:02:20.655054Z
+C concurrentes 201=4 409=16 SQL=5 líder=70500 mínimo=71500
+Cierre doble [false, true] máximo=70500 evento único, repetición estable. Tardía comprador 2 COP 121500 409 AUCTION_CLOSED, SQL=0
+Cierre doble [true, false] máximo=0 evento único, repetición estable. Tardía comprador 2 COP 51000 409 AUCTION_CLOSED, SQL=0
+Puja Java 55500 antes del límite. Bloqueo observado por pg_blocking_pids, cierre tras commit, ganador correcto.
+Finalizadas con pujas válidas sin ganador = 0
+Ganador distinto del máximo válido = 0
+Ganador ajeno = 0
+Sin fecha de cierre = 0
+Tardías = 0
+Autopujas = 0
+Eventos de cierre duplicados o ausentes = 0
+Incrementos incompatibles o duplicados = 0
+select id,amount,auction_id,bidder_id,placed_at from bids where auction_id=? and placed_at<? order by amount desc,placed_at asc,id asc limit 1
+Limit  (cost=0.29..0.37 rows=1 width=38) (actual time=0.013..0.013 rows=1 loops=1)
+  Buffers: shared hit=3
+  ->  Index Scan using ix_bids_rank on bids  (cost=0.29..1656.14 rows=19998 width=38) (actual time=0.013..0.013 rows=1 loops=1)
+        Index Cond: ((auction_id = '6'::bigint) AND (placed_at < '2026-12-13 11:02:22.823462-05'::timestamp with time zone))
+        Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=47
+Planning Time: 1.219 ms
+Execution Time: 0.027 ms
+select id,amount,auction_id,bidder_id,placed_at from bids where auction_id=? and placed_at<? order by placed_at desc,id desc limit 12 offset 12
+Limit  (cost=1025.62..1025.65 rows=12 width=38) (actual time=5.125..5.126 rows=12 loops=1)
+  Buffers: shared hit=167
+  ->  Sort  (cost=1025.59..1075.59 rows=19998 width=38) (actual time=5.124..5.124 rows=24 loops=1)
+        Sort Key: placed_at DESC, id DESC
+        Sort Method: top-N heapsort  Memory: 28kB
+        Buffers: shared hit=167
+        ->  Seq Scan on bids  (cost=0.00..467.15 rows=19998 width=38) (actual time=0.008..1.923 rows=20000 loops=1)
+              Filter: ((placed_at < '2026-12-13 11:02:22.823462-05'::timestamp with time zone) AND (auction_id = '6'::bigint))
+              Rows Removed by Filter: 10
+              Buffers: shared hit=167
+Planning:
+  Buffers: shared hit=9
+Planning Time: 0.070 ms
+Execution Time: 5.135 ms
+select count(id) from bids where auction_id=? and placed_at<?
+Aggregate  (cost=517.14..517.15 rows=1 width=8) (actual time=2.147..2.148 rows=1 loops=1)
+  Buffers: shared hit=167
+  ->  Seq Scan on bids  (cost=0.00..467.15 rows=19998 width=8) (actual time=0.006..1.454 rows=20000 loops=1)
+        Filter: ((placed_at < '2026-12-13 11:02:22.823462-05'::timestamp with time zone) AND (auction_id = '6'::bigint))
+        Rows Removed by Filter: 10
+        Buffers: shared hit=167
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.053 ms
+Execution Time: 2.155 ms
+select bidder_id from bids where auction_id=? and placed_at<? group by bidder_id order by min(placed_at),min(id)
+Sort  (cost=617.77..617.82 rows=20 width=24) (actual time=3.546..3.546 rows=20 loops=1)
+  Sort Key: (min(placed_at)), (min(id))
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=167
+  ->  HashAggregate  (cost=617.13..617.34 rows=20 width=24) (actual time=3.538..3.540 rows=20 loops=1)
+        Group Key: bidder_id
+        Batches: 1  Memory Usage: 24kB
+        Buffers: shared hit=167
+        ->  Seq Scan on bids  (cost=0.00..467.15 rows=19998 width=24) (actual time=0.007..1.506 rows=20000 loops=1)
+              Filter: ((placed_at < '2026-12-13 11:02:22.823462-05'::timestamp with time zone) AND (auction_id = '6'::bigint))
+              Rows Removed by Filter: 10
+              Buffers: shared hit=167
+Planning:
+  Buffers: shared hit=3
+Planning Time: 0.059 ms
+Execution Time: 3.560 ms
+Finalizadas con pujas válidas sin ganador = 0
+Ganador distinto del máximo válido = 0
+Ganador ajeno = 0
+Sin fecha de cierre = 0
+Tardías = 0
+Autopujas = 0
+Eventos de cierre duplicados o ausentes = 0
+Incrementos incompatibles o duplicados = 0
+
+Anexo. Primer intento PostgreSQL interrumpido en el cierre sin ofertas
+-----------------------------------------------------------------------
+PostgreSQL 16.16 Flyway 1-6. HTTP loopback 63546
+20 sesiones independientes verificadas con /auth/me.
+A | comprador lógico | COP | HTTP | código | filas SQL | placedAt UTC
+A | 1 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 2 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 3 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 4 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 5 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 6 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 7 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 8 | 50000 | 201 | - | 1 | 2026-12-13T15:00:20.264035Z
+A | 9 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 10 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 11 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 12 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 13 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 14 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 15 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 16 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 17 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 18 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 19 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A | 20 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+A concurrentes 201=1 409=19 SQL=1 líder=50000 mínimo=51000
+Cierre doble [false, true] máximo=50000 evento único, repetición estable. Tardía comprador 2 COP 101000 409 AUCTION_CLOSED, SQL=0
+B | comprador lógico | COP | HTTP | código | filas SQL | placedAt UTC
+B | 1 | 50000 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 2 | 50750 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 3 | 51500 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 4 | 52250 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 5 | 53000 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 6 | 53750 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 7 | 54500 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 8 | 55250 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 9 | 56000 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 10 | 56750 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 11 | 57500 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 12 | 58250 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 13 | 59000 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 14 | 59750 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 15 | 60500 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 16 | 61250 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 17 | 62000 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 18 | 62750 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 19 | 63500 | 409 | BID_BELOW_MINIMUM | 0 | -
+B | 20 | 64250 | 201 | - | 1 | 2026-12-13T15:00:20.510189Z
+B concurrentes 201=1 409=19 SQL=1 líder=64250 mínimo=65250
+Cierre doble [true, false] máximo=64250 evento único, repetición estable. Tardía comprador 2 COP 115250 409 AUCTION_CLOSED, SQL=0
+C | comprador lógico | COP | HTTP | código | filas SQL | placedAt UTC
+C | 1 | 60000 | 201 | - | 1 | 2026-12-13T15:00:20.656089Z
+C | 1 | 61000 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 2 | 61500 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 3 | 62000 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 4 | 62500 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 5 | 63000 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 6 | 63500 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 7 | 64000 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 8 | 64500 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 9 | 65000 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 10 | 65500 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 11 | 66000 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 12 | 66500 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 13 | 67000 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 14 | 67500 | 201 | - | 1 | 2026-12-13T15:00:20.675130Z
+C | 15 | 68000 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 16 | 68500 | 201 | - | 1 | 2026-12-13T15:00:20.687550Z
+C | 17 | 69000 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 18 | 69500 | 201 | - | 1 | 2026-12-13T15:00:20.698670Z
+C | 19 | 70000 | 409 | BID_BELOW_MINIMUM | 0 | -
+C | 20 | 70500 | 201 | - | 1 | 2026-12-13T15:00:20.772162Z
+C concurrentes 201=4 409=16 SQL=5 líder=70500 mínimo=71500
+Cierre doble [true, false] máximo=70500 evento único, repetición estable. Tardía comprador 2 COP 121500 409 AUCTION_CLOSED, SQL=0

@@ -1,0 +1,93 @@
+SubastaWeb-AE-G-D | Evidencia técnica de integración T3-09 y T3-10
+12 de diciembre de 2026 | Rama integracion/recuperacion-sprint-3 | HEAD 3de6e49
+Estado probado con cambios locales sin commit. Backend Java 17, Spring Boot, Maven offline.
+
+ALCANCE Y PROCEDENCIA
+Se mantienen los siete archivos iniciales de pujas y los 100 casos previos del backend.
+Yeison gallardo aportó en d9b8b8e el flujo POST, la consulta del comprador, la
+transacción con bloqueo reutilizado, la consulta del máximo y una propuesta de T4-09.
+Se adaptó su comprobación del comprador a BidService y se valida el rol vigente.
+Los conflictos pendientes en tres archivos de la rama publicada ya estaban en 56cb797.
+Las nueve pruebas reportadas no se localizaron en d9b8b8e. Ver el análisis detallado en
+auditoria_integracion_T3-09_T3-10_T4-09.md. No se integró T4-09 ni se cambió el frontend.
+
+CONTRATO APLICADO
+POST /api/v1/auctions/{id}/bids recibe {"amount":50000}. Devuelve 201 con amount y
+placedAt de la fila persistida. Rol USER, identidad de sesión y hora del servidor.
+401 AUTH_REQUIRED si falta sesión o el comprador ya no existe.
+403 FORBIDDEN si el rol no permite pujar, incluso si la sesión conserva un rol anterior.
+403 SELF_BID_NOT_ALLOWED para el vendedor, incluidas sus solicitudes privadas.
+404 AUCTION_NOT_PUBLIC para terceros ante pendientes, rechazadas o inexistentes.
+Se acordó aplicar la regla general de privacidad S3 frente a EN-09 en estados privados.
+409 AUCTION_CLOSED si la subasta ajena ha finalizado, no empezó o venció.
+422 VALIDATION_ERROR para formato o rango inválido y primera oferta insuficiente (EN-03).
+409 BID_BELOW_MINIMUM para ofertas posteriores por debajo del nuevo mínimo (EN-04).
+Se comparte el cálculo del líder y del incremento configurado con T3-11.
+
+CONCURRENCIA
+En READ_COMMITTED, findByIdForUpdate bloquea la fila de la subasta hasta terminar
+la transacción. Tras el bloqueo se comprueban visibilidad, propiedad, ventana temporal
+y líder. Se fuerza el INSERT y se relee placed_at asignado por V6.
+BidIntegrationTest se ejecutó en ambos motores. Comprueba estas carreras:
+- Dos compradores a COP 50.000 producen un 201 y un 409 con una sola fila.
+- COP 50.000 y 50.999 compiten sin líder. Solo una oferta cumple el incremento
+  después de confirmada la otra. El detalle refleja el importe ganador y el mínimo.
+- Con líder de COP 52.000, compiten 53.000 y 53.500. Queda una sola puja nueva.
+- AuctionClosingJob.runOnce y una puja tardía sobre una subasta vencida sin ofertas
+  dejan FINALIZADA, ganador nulo, un evento y cero pujas. Se comprueba el 409.
+- Una conexión independiente retiene SELECT FOR UPDATE hasta después de ends_at.
+  La prueba observa el bloqueo en information_schema.sessions o pg_blocking_pids
+  antes del vencimiento. Tras liberar, la oferta obtiene 409 y no se persiste.
+Se conservaron las validaciones anteriores. En dos casos de privacidad se actualizó
+el estado HTTP por decisión expresa y se añadieron comparaciones con el recurso
+inexistente, GET del historial y autopuja. Se probó también la sesión obsoleta.
+
+EJECUCIÓN FINAL 1 | H2 Y PRUEBAS UNITARIAS
+Desde backend, mvn -o test con la caché Maven existente. Perfil test en integración.
+H2 en memoria, modo PostgreSQL, Flyway desactivado. No ejecuta los triggers de V6.
+Tests run: 119, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS | 30.548 s | Código de salida 0
+Registro local en backend/target/consolida-final-h2.log
+Desglose: 100 previas + 12 BidIntegrationTest + 7 BidConstraintTest.
+Incluye CatalogIntegrationTest (19), AuctionClockIntegrationTest (1),
+AuctionClosingIntegrationTest (4), AuctionCloseTest (5), PublicAuctionDetailTest (3),
+AuctionIntegrationTest (27), AuthIntegrationTest (8), AuthorizationIntegrationTest (10),
+MyAuctionsIntegrationTest (5) y AuctionRejectedResubmitTest (3), entre otras.
+Sin regresiones detectadas en las pruebas existentes de Sprint 2 y T3-11 a T3-14.
+BidConstraintTest simula SQLExceptions para seis traducciones y comprueba además
+que fallos desconocidos, otro SQLSTATE o mensaje nulo no se reclasifiquen.
+
+EJECUCIÓN FINAL 2 | POSTGRESQL 16.16 REAL
+Clúster nuevo y aislado en TEMP, solo loopback, autenticación SCRAM temporal.
+El archivo temporal de inicialización se eliminó tras initdb. Sin bases preexistentes.
+Flyway aplicó correctamente las seis migraciones en esquema vacío hasta V6.
+Hibernate ddl-auto=validate. No se alteraron las migraciones ni se desactivaron triggers.
+Desde backend, Maven offline con -Dtest=BidIntegrationTest,BidTriggerPostgresIT,
+bids.test.url del clúster temporal, driver PostgreSQL y spring.flyway.enabled=true.
+BidIntegrationTest: 12 pruebas, 0 fallos, 0 errores, 0 omitidas.
+BidTriggerPostgresIT: 6 pruebas, 0 fallos, 0 errores, 0 omitidas.
+Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS | 15.808 s | Código de salida 0
+Registro local en backend/target/consolida-pg.log. El clúster temporal quedó apagado.
+
+V6 | RECHAZOS OBSERVADOS EN POSTGRESQL
+Se forzaron INSERT mediante el repositorio para alcanzar V6 sin el filtro previo del
+servicio. Las seis excepciones reales devolvieron SQLSTATE 23514. Se comprobó cada
+prefijo, el código resultante del mismo traductor de BidService y la ausencia de
+nuevos postores. La prueba del traductor se realizó separada de la petición HTTP.
+BID_AUCTION_NOT_FOUND  -> AUCTION_NOT_PUBLIC 404
+BID_AUCTION_NOT_ACTIVE -> AUCTION_CLOSED 409 (finalizada)
+BID_AUCTION_EXPIRED    -> AUCTION_CLOSED 409
+BID_SELF               -> SELF_BID_NOT_ALLOWED 403
+BID_TOO_LOW            -> VALIDATION_ERROR 422 (primera)
+BID_TOO_LOW            -> BID_BELOW_MINIMUM 409 (con líder)
+Las líneas ERROR con estos prefijos en el registro son los rechazos esperados.
+
+LÍMITES Y CONTROL DE CAMBIOS
+Suite histórica completa ejecutada en H2. En PostgreSQL se ejecutaron las 18 pruebas
+específicas indicadas. Las carreras no son una prueba de carga ni agotan todos los
+órdenes posibles. El cierre se invocó por runOnce, sin esperar al temporizador.
+No se ejecutó el frontend. El directorio de datos temporal apagado permanece en TEMP.
+git diff --check sin errores. git diff --stat muestra 4 archivos seguidos, +14 y -4.
+Otros cinco archivos Java y los dos informes son nuevos sin seguimiento.
+No se realizó commit, push, merge, pull ni cambio de rama.

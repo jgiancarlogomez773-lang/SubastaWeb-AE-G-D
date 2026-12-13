@@ -46,6 +46,13 @@ public class Auction {
     @Column(name = "starting_price", nullable = false, precision = 14, scale = 0)
     private BigDecimal startingPrice;
 
+    @Column(name = "min_increment", nullable = false, precision = 14, scale = 0)
+    private BigDecimal minIncrement = BigDecimal.valueOf(AuctionRules.MIN_BID_INCREMENT);
+
+    public long getMinIncrement() {
+        return minIncrement.longValueExact();
+    }
+
     /** La base usa SMALLINT. */
     @Column(name = "duration_hours", nullable = false)
     private short durationHours;
