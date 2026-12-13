@@ -164,3 +164,17 @@ Limitaciones pendientes:
 Observacion menor:
 El boton Ofertar permanece habilitado visualmente ante
 un importe insuficiente, aunque la validacion evita registrarlo.
+
+Seguimiento manual del 13/12/2026 · T3-07 y T3-08
+En el detalle de la subasta, Postor 2 vio la cuenta regresiva y el cambio
+automático a Finalizada sin F5. El contador quedó en 00:00:00 y el formulario
+de pujas se bloqueó. Esta comprobación cubre el vencimiento. La observación
+anterior sobre importes insuficientes sigue pendiente.
+La prueba usó subastas sembradas en PostgreSQL aislado, API real en 18080 y
+frontend en 15173 sin mocks. Dos pujas tardías recibieron HTTP 409. En la
+segunda se confirmó AUCTION_CLOSED. La prueba no cubrió la creación ni la
+moderación de subastas desde el navegador.
+
+Publicación independiente del Sprint 3
+La ruta /subastas/:id/resultado queda desactivada temporalmente. Se conserva
+ResultadoSubasta.vue para reactivar la ruta al integrar T4-09 en el Sprint 4.
