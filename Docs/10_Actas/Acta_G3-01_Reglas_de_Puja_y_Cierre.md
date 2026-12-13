@@ -32,7 +32,7 @@ T3-01 (prototipos de puja), T3-09 (validación de ofertas en backend), T3-15 (mi
 - [x] Documento de reglas: primera oferta, incremento COP, no auto-oferta, cierre UTC y sin ganador.
 - [x] PO-01 confirma las decisiones 2 y 12 (incremento de COP 1.000 y qué datos del postor se muestran).
 - [ ] Enlace al acta agregado como evidencia en la tarjeta de G3-01 del tablero.
-- [ ] PO-02 informado para diseñar los escenarios negativos (G3-02).
+- [x] PO-02 informado para diseñar los escenarios negativos (G3-02).
 
 ## 4. Aprobación
 
