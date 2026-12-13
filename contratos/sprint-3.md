@@ -9,7 +9,7 @@
 - Prefijo de rutas: `/api/v1`. Fechas en ISO 8601 UTC. Montos en COP, enteros sin decimales.
 - Errores con `code`, `message`, `requestId` y `details`, sin revelar secretos.
 - Códigos HTTP: 401 sesión no válida · 403 rol/propiedad · 404 no disponible o privado · 409 conflicto/cerrada/versión antigua · 422 validación.
-- Códigos estables: `AUTH_REQUIRED`, `FORBIDDEN`, `AUCTION_NOT_PUBLIC`, `STALE_REVIEW`, `AUCTION_CLOSED`, `BID_BELOW_MINIMUM`, `SELF_BID_NOT_ALLOWED`, `INVALID_IMAGE`.
+- Códigos estables: `AUTH_REQUIRED`, `FORBIDDEN`, `AUCTION_NOT_PUBLIC`, `STALE_REVIEW`, `AUCTION_CLOSED`, `BID_BELOW_MINIMUM`, `SELF_BID_NOT_ALLOWED`, `INVALID_IMAGE`, `INVALID_CREDENTIALS`, `EMAIL_ALREADY_REGISTERED`, `AUCTION_CONFLICT`, `MODERATION_CONFLICT`, `VALIDATION_ERROR`.
 
 ## 2. Historias comprometidas
 
@@ -58,7 +58,7 @@
 | Método | Ruta (prefijo /api/v1) | Actor | Operación | HU | HTTP |
 | --- | --- | --- | --- | --- | --- |
 | POST | /auctions/{id}/bids | USER no vendedor | Crear puja válida | HU-10 | 201 / 401 / 403 / 409 / 422 |
-| GET | /auctions/{id}/bids | Público | Historial público resumido | HU-11 | 200 / 404 |
+| GET | /auctions/{id}/bids?page=0&size=12 | Público | Historial público resumido | HU-11 | 200 / 404 / 422 |
 
 ## 4. Contratos JSON esenciales
 
@@ -73,6 +73,13 @@
 ```json
 {"id":42,"status":"ACTIVA","startingPrice":10000,"currentPrice":20000,
  "minNextBid":21000,"endsAt":"2026-11-02T17:00:00Z","serverTime":"2026-11-01T16:00:00Z"}
+```
+
+**Historial `GET /api/v1/auctions/{id}/bids`:** `page` desde 0 (por defecto 0) y `size` de 1 a 50 (por defecto 12). Las ofertas más recientes primero. El `alias` numera a los postores según su primera oferta; no se envían datos personales.
+
+```json
+{"items":[{"alias":"Postor 1","amount":21000,"placedAt":"2026-11-01T16:05:00Z"}],
+ "page":0,"size":12,"totalItems":1,"totalPages":1}
 ```
 
 ## 5. Reglas de negocio aplicables
@@ -115,3 +122,10 @@
 | Backend | | | [ ] |
 | Frontend | | | [ ] |
 | Base de datos | | | [ ] |
+
+## 10. Cambios aprobados
+
+| Fecha | Cambio | Decide |
+| --- | --- | --- |
+| 13/12/2026 | Códigos estables completados con los que ya usa la API (`INVALID_CREDENTIALS`, `EMAIL_ALREADY_REGISTERED`, `AUCTION_CONFLICT`, `MODERATION_CONFLICT`, `VALIDATION_ERROR`). | PO-01 |
+| 13/12/2026 | Se documenta la respuesta paginada del historial de pujas, con `placedAt`. | PO-01 |

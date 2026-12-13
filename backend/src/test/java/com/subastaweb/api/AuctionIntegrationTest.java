@@ -723,7 +723,8 @@ class AuctionIntegrationTest extends IntegrationTestBase {
                                                     "contentVersion": 2
                                                 }
                                                 """))
-                                .andExpect(status().isConflict());
+                                .andExpect(status().isConflict())
+                                .andExpect(jsonPath("$.code").value("STALE_REVIEW"));
 
                 // No debe registrarse ninguna decisión ni evento adicional.
                 assertThat(moderationReviews.count()).isZero();
@@ -762,7 +763,8 @@ class AuctionIntegrationTest extends IntegrationTestBase {
                                                     "contentVersion": 1
                                                 }
                                                 """))
-                                .andExpect(status().isConflict());
+                                .andExpect(status().isConflict())
+                                .andExpect(jsonPath("$.code").value("STALE_REVIEW"));
 
                 // No debe registrarse ninguna decisión ni evento adicional.
                 assertThat(moderationReviews.count()).isZero();

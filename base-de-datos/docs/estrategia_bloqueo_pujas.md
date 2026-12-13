@@ -28,7 +28,7 @@ El trigger `trg_bids_enforce_rules` (BEFORE INSERT en `bids`) hace el bloqueo y 
 | Estado `ACTIVA` | `BID_AUCTION_NOT_ACTIVE` | 409 |
 | Antes de `ends_at` (hora del servidor) | `BID_AUCTION_EXPIRED` | 409 |
 | El vendedor no puja en su subasta (RN-09) | `BID_SELF` | 403 o 422 |
-| Primera oferta >= precio inicial; siguientes >= líder + `min_increment` (RN-08) | `BID_TOO_LOW` | 409 si otro ganó la carrera, 422 si el monto ya era bajo |
+| Primera oferta >= precio inicial; siguientes >= líder + `min_increment` (RN-08) | `BID_TOO_LOW` | 409 (`BID_BELOW_MINIMUM`, acta G3-01) |
 
 Además:
 
@@ -56,7 +56,7 @@ Para que el trigger funcione bien en `REPEATABLE READ` y `SERIALIZABLE`, al bloq
 2. Bloquear la subasta: `AuctionRepository.findByIdForUpdate(id)`. Ya existe, con `@Lock(PESSIMISTIC_WRITE)`, y genera `SELECT ... FOR UPDATE`.
 3. Validar estado, `ends_at` contra la hora del servidor, que no sea el vendedor y el mínimo (`max(amount)` o `starting_price`), para devolver el error correcto.
 4. Insertar en `bids` y hacer commit.
-5. Si llega una `DataIntegrityViolationException` con alguno de los códigos de la tabla, traducirla a 409/422. Si llega `40001`, reintentar una vez o responder 409.
+5. Si llega una `DataIntegrityViolationException` con alguno de los códigos de la tabla, traducirla a la respuesta de la tabla. Si llega `40001`, reintentar una vez o responder 409.
 
 SQL equivalente:
 
