@@ -73,6 +73,8 @@ public class SecurityConfig {
                         .requestMatchers(AntPathRequestMatcher.antMatcher(HttpMethod.GET, "/api/v1/auctions/{id:\\d+}/bids"))
                                 .permitAll()
                         .requestMatchers(AntPathRequestMatcher.antMatcher(HttpMethod.GET, "/api/v1/auctions/{id:\\d+}/image")).permitAll()
+                        .requestMatchers(AntPathRequestMatcher.antMatcher(HttpMethod.POST, "/api/v1/auctions/{id:\\d+}/bids"))
+                                .hasRole("USER")
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/auctions").hasRole("USER")
                         .requestMatchers("/api/v1/**").authenticated()
