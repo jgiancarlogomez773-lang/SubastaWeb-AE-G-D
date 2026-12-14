@@ -1,0 +1,26 @@
+EVIDENCIA T4-18 - Entorno de demostracion, README y smoke test
+Responsable: Tolo-33 (D09)
+Fecha: 2026-12-13 19:50 -05
+Codigo: main @ 32316f4
+
+Entregables:
+ - README.md (raiz): instalacion desde cero (PostgreSQL, backend, frontend), datos y cuentas de demo,
+   recorrido de la demo de extremo a extremo, pruebas y problemas comunes.
+ - base-de-datos/pruebas/smoke_test_T4-18.ps1: smoke test de 2 minutos (BD + API + frontend).
+
+=== 1. Parte de base de datos del smoke test (base de demo de T4-15) ===
+Migraciones V1-V6: 6 de 6
+Semillas de demo: 6 de 6 subastas
+Auditoria: T4-16: P0 con 0 inconsistencias (16 controles); P1 con 0 (4 controles) -> APROBADO
+
+=== 2. Frontend: pruebas y build de produccion (npm ci; npm test; npm run build) ===
+# tests 51
+# pass 51
+# fail 0
+Build: ✓ built in 290ms
+
+=== 3. Pendiente en un PC con el backend corriendo ===
+ - Partes HTTP del smoke test (catalogo, categorias, resultado con/sin ganador, 409 en activa, 401 en ADMIN,
+   frontend y proxy de Vite) y api_roles_T4-17.ps1. En este entorno no se puede compilar el backend:
+   Maven no tiene acceso a Maven Central.
+ - DoD de la tarjeta: que otro estudiante reproduzca la instalacion con el README y que el PO acepte el incremento.
