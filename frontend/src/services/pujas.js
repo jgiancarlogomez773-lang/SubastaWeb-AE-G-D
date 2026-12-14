@@ -25,6 +25,28 @@ const HISTORIAL_INICIAL = {
     { id: 'b-21', amount: 215000, createdAt: new Date(Date.now() - 11 * 60000).toISOString() },
     { id: 'b-22', amount: 200000, createdAt: new Date(Date.now() - 40 * 60000).toISOString() },
   ],
+  303: [
+    { id: 'b-303-1', amount: 115000, createdAt: new Date(Date.now() - 6 * 60000).toISOString() },
+    { id: 'b-303-2', amount: 110000, createdAt: new Date(Date.now() - 20 * 60000).toISOString() },
+    { id: 'b-303-3', amount: 102000, createdAt: new Date(Date.now() - 45 * 60000).toISOString() },
+    { id: 'b-303-4', amount: 95000, createdAt: new Date(Date.now() - 80 * 60000).toISOString() },
+    { id: 'b-303-5', amount: 88000, createdAt: new Date(Date.now() - 130 * 60000).toISOString() },
+  ],
+  304: [
+    { id: 'b-304-1', amount: 360000, createdAt: '2026-11-27T09:50:00Z' },
+    { id: 'b-304-2', amount: 345000, createdAt: '2026-11-27T09:10:00Z' },
+    { id: 'b-304-3', amount: 330000, createdAt: '2026-11-27T08:15:00Z' },
+    { id: 'b-304-4', amount: 320000, createdAt: '2026-11-27T06:40:00Z' },
+    { id: 'b-304-5', amount: 310000, createdAt: '2026-11-27T04:20:00Z' },
+    { id: 'b-304-6', amount: 300000, createdAt: '2026-11-26T22:00:00Z' },
+    { id: 'b-304-7', amount: 295000, createdAt: '2026-11-26T18:30:00Z' },
+  ],
+  306: [
+    { id: 'b-306-1', amount: 95000, createdAt: '2026-11-27T08:45:00Z' },
+    { id: 'b-306-2', amount: 90000, createdAt: '2026-11-27T08:05:00Z' },
+    { id: 'b-306-3', amount: 85000, createdAt: '2026-11-27T07:20:00Z' },
+    { id: 'b-306-4', amount: 80000, createdAt: '2026-11-27T06:10:00Z' },
+  ],
 }
 
 function clonarRespaldo(respaldo) {

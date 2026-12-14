@@ -272,6 +272,14 @@ onBeforeUnmount(() => {
             @cerrada="cerrada = true; trasOferta()"
             @privada="ocultar"
           />
+
+          <router-link
+            v-if="estadoVisible === 'FINALIZADA'"
+            :to="{ path: `/subastas/${subasta.id}/resultado` }"
+            class="btn-primario enlace-resultado"
+          >
+            Ver resultado de la subasta
+          </router-link>
         </div>
 
         <section class="bloque-descripcion">
@@ -668,5 +676,11 @@ onBeforeUnmount(() => {
   .ficha-subasta {
     grid-template-columns: 1fr;
   }
+}
+
+.enlace-resultado {
+  display: inline-block;
+  text-align: center;
+  text-decoration: none;
 }
 </style>

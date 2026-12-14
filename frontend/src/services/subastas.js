@@ -231,6 +231,21 @@ const CATALOGO_PUBLICO_MOCK = [
     startsAt: '2026-11-26T09:00:00Z',
     endsAt: '2026-11-27T09:00:00Z',
   },
+  {
+    id: 307,
+    title: 'Set de acuarelas profesionales 24 colores',
+    description: 'Estuche metálico completo con pinceles sintéticos de precisión, sin uso.',
+    categoryId: 1,
+    categoryName: 'Accesorios',
+    sellerName: 'Valentina C.',
+    startingPrice: 65000,
+    currentPrice: 65000,
+    bidsCount: 0,
+    durationHours: 24,
+    status: 'FINALIZADA',
+    startsAt: '2026-11-24T08:00:00Z',
+    endsAt: '2026-11-25T08:00:00Z',
+  },
 ]
 
 const pausa = (ms = 400) => new Promise((r) => setTimeout(r, ms))
