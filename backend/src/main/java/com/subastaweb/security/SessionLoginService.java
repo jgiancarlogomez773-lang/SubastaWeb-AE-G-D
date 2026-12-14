@@ -21,6 +21,8 @@ public class SessionLoginService {
 
     public void establish(SessionUser user, HttpServletRequest request, HttpServletResponse response) {
         if (request.getSession(false) != null) {
+            new org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository()
+                    .saveToken(null, request, response);
             request.changeSessionId(); // evita fijación de sesión
         }
         Authentication authentication =

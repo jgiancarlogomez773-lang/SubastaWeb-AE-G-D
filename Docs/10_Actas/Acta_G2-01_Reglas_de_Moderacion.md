@@ -36,3 +36,8 @@ T2-01 (prototipos), T2-15 (migración de decisiones de moderación), G2-02 (crit
 | Rol | Responsable | Fecha | Aprobado |
 | --- | --- | --- | --- |
 | Product Owner | PO-01 | 11/12/2026 | [x] |
+
+
+## Nota de actualización del 14/12/2026 · [#133, ratificación de PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7686711115)
+
+D04 y D06. En FL04 la versión es opcional en edición y reenvío. Si se proporciona, se valida. La decisión ADMIN mantiene ambos controles obligatorios. Una edición efectiva persistida permite reenviar incluso si después se restauran los valores. Ver [contrato vigente](../../contratos/sprint-2.md).

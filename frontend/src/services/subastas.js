@@ -304,7 +304,7 @@ async function editarYReenviarMock(id, datos) {
   const duracionNueva = Number(datos.durationHours)
 
   const sinCambios =
-    tituloNuevo === actual.title &&
+    !datos.image && tituloNuevo === actual.title &&
     descNueva === actual.description &&
     catNueva === Number(actual.categoryId) &&
     precioNuevo === Number(actual.startingPrice) &&
@@ -320,6 +320,12 @@ async function editarYReenviarMock(id, datos) {
   const catObj = CATEGORIAS_MOCK.find((c) => c.id === catNueva)
   const actualizada = {
     ...actual,
+    imageUrl: datos.image ? await new Promise((resolve, reject) => {
+      const lector = new FileReader()
+      lector.onload = () => resolve(lector.result)
+      lector.onerror = () => reject(lector.error)
+      lector.readAsDataURL(datos.image)
+    }) : actual.imageUrl,
     title: tituloNuevo,
     description: descNueva,
     categoryId: catNueva,
@@ -453,6 +459,13 @@ const categoriasReal = () => pedir('GET', '/categories')
 // POST /auctions -> 201 { id, title, ..., status: 'PENDIENTE_REVISION' }
 const enviarReal = (datos) => pedir('POST', '/auctions', construirFormulario(datos))
 
+// Una misma solicitud puede cambiar de imagen mientras la página sigue abierta.
+export function imagenDeRevision(item) {
+  const url = item.imageUrl
+  if (!item.contentVersion || !url?.startsWith('/api/v1/auctions/')) return url
+  return url + (url.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(item.contentVersion)
+}
+
 // GET /auctions/mine -> 200 [...] (requiere sesión USER)
 const misSolicitudesReal = () => pedir('GET', '/auctions/mine')
 
@@ -465,8 +478,25 @@ async function editarYReenviarReal(id, datos) {
     startingPrice: Number(datos.startingPrice),
     durationHours: Number(datos.durationHours),
   }
-  const editada = await pedir('PATCH', `/auctions/${id}`, payload)
-  return pedir('POST', `/auctions/${id}/resubmit?contentVersion=${encodeURIComponent(editada.contentVersion)}`)
+  payload.contentVersion = datos.contentVersion
+  let cuerpo = payload
+  if (datos.image) {
+    cuerpo = new FormData()
+    cuerpo.append('data', new Blob([JSON.stringify(payload)], { type: 'application/json' }))
+    cuerpo.append('image', datos.image)
+  }
+  const editada = await pedir('PATCH', `/auctions/${id}`, cuerpo)
+  try {
+    return await reenviarGuardada(id, editada.contentVersion)
+  } catch (error) {
+    error.guardada = editada
+    throw error
+  }
+}
+
+export function reenviarGuardada(id, version) {
+  const query = version == null ? '' : `?contentVersion=${encodeURIComponent(version)}`
+  return pedir('POST', `/auctions/${id}/resubmit${query}`)
 }
 
 // GET /admin/auctions/pending -> 200 [...] (requiere sesión ADMIN)

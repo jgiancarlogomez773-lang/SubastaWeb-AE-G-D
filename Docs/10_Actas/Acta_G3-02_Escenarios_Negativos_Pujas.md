@@ -69,9 +69,9 @@ Las verificaciones SQL de concurrencia y cierre ya tienen cobertura en `base-de-
 ## 5. Evidencia y aprobación
 
 - [x] PO-02 valida los escenarios negativos y textos de interfaz.
-- [ ] Evidencia enlazada a la tarjeta G3-02.
+- [x] Evidencia enlazada a la [tarjeta G3-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/8).
 - [x] T3-01 puede comenzar una vez aprobados los mensajes y estados.
-- [ ] Los resultados de T3-17 y T3-18 quedan adjuntos al HITO-S3.
+- [x] Resultados vinculados al hito Sprint 3 por las tarjetas [T3-17](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/65) y [T3-18](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/66).
 
 | Rol | Responsable | Fecha | Aprobado |
 | --- | --- | --- | --- |
@@ -86,3 +86,12 @@ Las verificaciones SQL de concurrencia y cierre ya tienen cobertura en `base-de-
 | 13/12/2026 | EN-09 responde 404 `AUCTION_NOT_PUBLIC` en subastas PENDIENTE o RECHAZADA y 409 `AUCTION_CLOSED` en FINALIZADA. | PO-01 |
 | 13/12/2026 | PO-02 reemplaza y aprueba el acta G3-02, quedando alineada con G3-01 y los escenarios de aceptación del Sprint 3. | PO-02 |
 | 13/12/2026 | EN-12 conserva que la interfaz no confirma la oferta sin respuesta satisfactoria, sin afirmar que el servidor no la registró; se debe actualizar la subasta antes de reintentar. | PO-02 |
+
+
+## Nota de actualización del 14/12/2026 · [#133, ratificación de PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7686711115)
+
+D03 y D08 · S3-F09 (#8, #49, #52). La atribución histórica de la carrera a otra persona queda sustituida para 409 `BID_BELOW_MINIMUM` por «El importe ya no alcanza el mínimo vigente. Revisa el precio y el historial antes de volver a ofertar.». El mínimo actualizado se muestra en el formulario. Se mantienen la validación local, el mensaje de cierre y EN-12 sin reenvío automático. Ver [contrato vigente](../../contratos/sprint-3.md).
+
+## Cierre documental local · 14/12/2026
+
+[D09 · PO-02, 14/12/2026](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7695306970). Se acepta E16 y se cierran localmente EN-12 y G3-02. La prohibición de reintentos se aplica al código de SubastaWeb. Se acepta el riesgo de repetición por el transporte incluso si la primera puja quedó registrada. D03 sigue vigente ante un 409 por mínimo insuficiente. Se mantienen las reglas de comunicación incierta y la implementación actual. La verificación de los enlaces del hito es documental y no implica el cierre remoto de T3-18. Véase la [certificación y evidencia de aceptación](Certificacion_Tecnica_273_MVP.md).

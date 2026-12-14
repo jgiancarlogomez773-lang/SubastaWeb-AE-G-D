@@ -81,6 +81,11 @@ test('propiedad y errores usan el código de ErrorApi del Sprint 2', () => {
 test('POST envía solo amount y conserva el recibo sin depender del GET', async t => {
   const cuerpo = { amount: 50000, placedAt: fecha }
   const fetch = t.mock.method(globalThis, 'fetch', async (url, opciones) => {
+    if (url === '/api/v1/auth/csrf') {
+      assert.equal(opciones.method, 'GET')
+      return Response.json({ token: 'prueba' })
+    }
+    if (opciones.method !== 'GET') assert.equal(opciones.headers['X-CSRF-TOKEN'], 'prueba')
     assert.equal(url, '/api/v1/auctions/3/bids')
     assert.equal(opciones.method, 'POST')
     assert.equal(opciones.credentials, 'same-origin')
@@ -88,7 +93,8 @@ test('POST envía solo amount y conserva el recibo sin depender del GET', async 
     return Response.json(cuerpo, { status: 201 })
   })
   assert.deepEqual(await enviarPujaReal(3, { ...cuerpo, bidderId: 123 }), cuerpo)
-  assert.equal(fetch.mock.callCount(), 1)
+  assert.equal(fetch.mock.callCount(), 2)
+  assert.equal(fetch.mock.calls.filter(c => c.arguments[1].method === 'POST').length, 1)
 })
 
 test('el aviso entre canales comunica la subasta sin datos del comprador', async t => {
@@ -127,6 +133,11 @@ test('sondeo cada 8 s, pausa oculta, reanudación, storage y limpieza', t => {
 test('un 409 conserva el código y la nueva consulta usa el precio vigente', async t => {
   const solicitudes = []
   t.mock.method(globalThis, 'fetch', async (url, opciones) => {
+    if (url === '/api/v1/auth/csrf') {
+      assert.equal(opciones.method, 'GET')
+      return Response.json({ token: 'prueba' })
+    }
+    if (opciones.method !== 'GET') assert.equal(opciones.headers['X-CSRF-TOKEN'], 'prueba')
     solicitudes.push([opciones.method, url])
     if (opciones.method === 'POST') {
       return Response.json({ code: 'BID_BELOW_MINIMUM' }, { status: 409 })

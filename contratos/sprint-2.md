@@ -69,7 +69,7 @@
 | --- | --- | --- | --- | --- | --- |
 | GET | /auctions/mine | USER | Mis solicitudes | HU-05 | 200 / 401 |
 | PATCH | /auctions/{id} | Propietario | Modificar RECHAZADA | HU-06 | 200 / 403 / 409 |
-| POST | /auctions/{id}/resubmit?contentVersion={n} | Propietario | Reenviar nueva ronda | HU-06 | 200 / 403 / 404 / 409 |
+| POST | /auctions/{id}/resubmit | Propietario | Reenviar nueva ronda (query opcional `contentVersion`) | HU-06 | 200 / 403 / 404 / 409 |
 | GET | /admin/auctions/pending | ADMIN | Cola pendiente | HU-07 | 200 / 403 |
 | POST | /admin/auctions/{id}/review | ADMIN | Aprobar o rechazar con versión | HU-08 | 200 / 403 / 409 / 422 |
 | GET | /auctions?page=0&size=12 | Público | Catálogo aprobado | HU-09,HU-16 | 200 / 422 |
@@ -86,7 +86,9 @@
 
 **Errores de moderación:** 409 `STALE_REVIEW` si `reviewRound` o `contentVersion` ya no son los vigentes; 409 `MODERATION_CONFLICT` si la solicitud ya no está pendiente de revisión.
 
-**Reenvío `POST /api/v1/auctions/{id}/resubmit`:** el parámetro `contentVersion` es opcional. Si se envía y no es la versión vigente, responde 409 (`AUCTION_CONFLICT`).
+**FL04 · D04, D06 y D08** ([#133, ratificación de PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7686711115)). En PATCH, `contentVersion` es opcional en el JSON o en la parte JSON `data` del multipart. En POST de reenvío es opcional en la consulta. Si se proporciona, debe coincidir con la versión vigente o se devuelve 409 `AUCTION_CONFLICT`. Moderación mantiene obligatorios ambos campos de control.
+
+Solo una edición efectiva guardada incrementa la versión. Reenviar exige `contentVersion > rejectedContentVersion`. Guardar valores idénticos tras el rechazo no habilita el reenvío. Restaurar los valores originales en una edición posterior conserva el derecho a reenviar. El reenvío pasa a PENDIENTE_REVISION y aumenta la ronda. Véanse los [mensajes de carga, permisos y errores de G2-02](../Docs/10_Actas/Acta_G2-02_Criterios_Moderacion.md).
 
 **Imagen `GET /api/v1/auctions/{id}/image`:** devuelve el archivo con su tipo (JPG, PNG o WebP) y sin caché. De una subasta privada solo la ven su dueño y el ADMIN; los demás reciben 404 (`AUCTION_NOT_PUBLIC`).
 

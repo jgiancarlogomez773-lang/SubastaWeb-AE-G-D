@@ -6,7 +6,7 @@ import vue from '@vitejs/plugin-vue'
 import { createRenderer, nextTick } from 'vue'
 import { routeLocationKey, routerKey } from 'vue-router'
 
-// Compilar los dos componentes y sus servicios en memoria, sin servidor ni mocks de la demo.
+// Compilar los componentes y sus servicios en memoria, sin servidor ni mocks de la demo.
 const entrada = 'virtual:detalle-s3'
 const [bundle] = await build({
   configFile: false, envFile: false, logLevel: 'error',
@@ -21,6 +21,10 @@ const [bundle] = await build({
       if (id === entrada) return `
         export { default as Detalle } from '/src/views/DetalleSubastaView.vue'
         export { sesion } from '/src/stores/sesion.js'
+        export { default as MisSubastas } from '/src/views/MisSubastasView.vue'
+        export { default as Bandeja } from '/src/views/BandejaAdminView.vue'
+        export { default as Prohibido } from '/src/views/ProhibidoView.vue'
+        export { imagenDeRevision, reenviarGuardada } from '/src/services/subastas.js'
       `
     },
   }],
@@ -28,7 +32,8 @@ const [bundle] = await build({
     rolldownOptions: { input: entrada } },
 })
 const codigo = bundle.output.find(item => item.type === 'chunk').code
-const { Detalle, sesion } = await import('data:text/javascript;base64,' + Buffer.from(codigo).toString('base64'))
+const { Detalle, sesion, MisSubastas, Bandeja, Prohibido, imagenDeRevision, reenviarGuardada } =
+  await import('data:text/javascript;base64,' + Buffer.from(codigo).toString('base64'))
 
 // Árbol mínimo para el renderizador de Vue. v-model usa el evento input real.
 function nodo(tag, texto = '') {
@@ -39,7 +44,13 @@ function quitar(el) {
   el.padre = null
 }
 const renderer = createRenderer({
-  createElement: tag => nodo(tag),
+  createElement(tag) {
+    const el = nodo(tag)
+    if (tag === 'select') Object.defineProperty(el, 'options', {
+      get: () => el.hijos.filter(h => h.tag === 'option'),
+    })
+    return el
+  },
   createText: texto => nodo('#texto', texto),
   createComment: () => nodo('#comentario'),
   setText(el, texto) { el.texto = texto },
@@ -82,6 +93,11 @@ async function montar(t, usuario = comprador, propias = () => []) {
   }
   canal.close = canal.postMessage = () => {}
   t.mock.method(globalThis, 'fetch', async (url, opciones) => {
+    if (url === '/api/v1/auth/csrf') {
+      assert.equal(opciones.method, 'GET')
+      return Response.json({ token: 'prueba' })
+    }
+    if (opciones.method !== 'GET') assert.equal(opciones.headers['X-CSRF-TOKEN'], 'prueba')
     if (url === '/api/v1/auctions/mine') {
       api.consultas.push(opciones)
       return Response.json(await api.propias())
@@ -109,6 +125,7 @@ async function montar(t, usuario = comprador, propias = () => []) {
   const buscar = tag => recorrer(raiz).find(el => el.tag === tag)
   return {
     api, campo: () => buscar('input'), texto: () => recorrer(raiz).map(el => el.texto).join(' '),
+    minimo: () => recorrer(recorrer(raiz).find(el => el.props.id === 'minimo-cop')).map(el => el.texto).join(' '),
     boton: () => recorrer(raiz).find(el => el.props.type === 'submit'),
     enviar: () => buscar('form').props.onSubmit(new Event('submit')),
     async escribir(valor) {
@@ -175,11 +192,13 @@ for (const origen of ['sondear', 'notificar', '409']) {
       ui.api.enviar = () => Response.json({ code: 'BID_BELOW_MINIMUM' }, { status: 409 })
       await ui.enviar()
       await esperar()
-      assert.match(ui.texto(), /Otra oferta/)
+      assert.ok(ui.texto().includes('El importe ya no alcanza el mínimo vigente. Revisa el precio y el historial antes de volver a ofertar.'))
+      assert.doesNotMatch(ui.texto(), /Otra oferta|Oferta registrada/)
     } else await ui[origen]()
     assert.equal(ui.campo().value, '60000')
+    assert.match(ui.minimo(), /81\.000 COP/)
     assert.ok(ui.boton().props.disabled)
-    assert.match(ui.texto(), /insuficiente.*81\.000/)
+    assert.match(ui.texto(), /Tu oferta debe ser de al menos .*81\.000 COP\./)
     await ui.enviar()
     await ui.pulsar('Mínimo')
     assert.equal(ui.campo().value, '81000')
@@ -188,6 +207,24 @@ for (const origen of ['sondear', 'notificar', '409']) {
     await ui.pulsar('10.000')
     assert.equal(ui.campo().value, '96000')
     assert.equal(ui.api.envios.length, origen === '409' ? 1 : 0)
+  })
+}
+
+for (const code of ['AUCTION_CONFLICT', 'AUCTION_CLOSED']) {
+  test('EN-12 conserva el tratamiento de HTTP 409 para ' + code, async t => {
+    const ui = await montar(t)
+    ui.api.enviar = () => Response.json({ code }, { status: 409 })
+    await ui.enviar()
+    await esperar()
+    assert.deepEqual(ui.api.envios, [{ amount: 60000 }])
+    assert.doesNotMatch(ui.texto(), /El importe ya no alcanza|Oferta registrada/)
+    if (code === 'AUCTION_CLOSED') {
+      assert.match(ui.texto(), /Subasta finalizada/)
+      assert.ok(ui.texto().includes('Esta subasta ya terminó; no se aceptan más ofertas.'))
+      assert.ok(ui.boton().props.disabled)
+    } else {
+      assert.ok(ui.texto().includes('No se pudo registrar la oferta. Revisa el mínimo actualizado.'))
+    }
   })
 }
 
@@ -272,10 +309,124 @@ test('F-05 bloquea importes inválidos también al enviar con teclado y explica 
     assert.ok(ui.boton().props.disabled)
     assert.equal(ui.campo().props.disabled, false)
     assert.match(ui.campo().props['aria-describedby'], /error-cop/)
-    assert.match(ui.texto(), /monto válido|insuficiente/)
+    assert.match(ui.texto(), /monto válido|Tu oferta debe ser de al menos/)
     await ui.enviar()
   }
   assert.equal(ui.api.envios.length, 0)
   await ui.escribir('60.000')
   assert.equal(ui.boton().props.disabled, false)
 })
+
+test('FL04 omite el parámetro si no se proporciona versión', async t => {
+  const envios = []
+  t.mock.method(globalThis, 'fetch', async (url, opciones) => {
+    if (opciones.method === 'GET') return Response.json({ token: 'prueba' })
+    envios.push(url)
+    return Response.json({})
+  })
+  await reenviarGuardada(17)
+  assert.deepEqual(envios, ['/api/v1/auctions/17/resubmit'])
+})
+
+for (const [vista, carga, permiso, error] of [
+  [MisSubastas, 'Cargando tus subastas…', 'No tienes permiso para ver esta página.',
+    'No pudimos cargar tus subastas. Revisa tu conexión e inténtalo de nuevo.'],
+  [Bandeja, 'Cargando solicitudes…', 'Esta sección es solo para administradores.',
+    'No pudimos cargar la bandeja. Revisa tu conexión e inténtalo de nuevo.'],
+]) {
+  for (const status of [403, 503]) {
+    test('S2-F08 ' + carga + ' HTTP ' + status, async t => {
+      t.mock.method(globalThis, 'fetch', async url => url.endsWith('/categories')
+        ? Response.json([]) : Response.json({}, { status }))
+      const root = nodo('root')
+      const app = renderer.createApp(vista)
+      app.provide(routerKey, {})
+      app.component('RouterLink', { props: ['to'], render() { return this.$slots.default() } })
+      app.mount(root)
+      t.after(() => app.unmount())
+      const texto = () => recorrer(root).map(el => el.texto).join(' ')
+      assert.ok(texto().includes(carga))
+      await esperar()
+      assert.ok(texto().includes(status === 403 ? permiso : error))
+    })
+  }
+}
+
+test('S2-F08 reserva el mensaje ADMIN para el acceso a la bandeja', () => {
+  for (const query of [{}, { seccion: 'admin' }]) {
+    const root = nodo('root')
+    const app = renderer.createApp(Prohibido)
+    app.config.globalProperties.$route = { query }
+    app.component('RouterLink', { props: ['to'], render() { return this.$slots.default() } })
+    app.mount(root)
+    const texto = recorrer(root).map(el => el.texto).join(' ')
+    assert.ok(texto.includes('No tienes permiso para ver esta página.'))
+    assert.equal(texto.includes('Esta sección es solo para administradores.'), query.seccion === 'admin')
+    app.unmount()
+  }
+})
+
+test('FL04 imagenDeRevision distingue versiones y conserva parámetros de la URL', () => {
+  const imageUrl = '/api/v1/auctions/17/image'
+  assert.equal(imagenDeRevision({ imageUrl, contentVersion: 2 }), imageUrl + '?v=2')
+  assert.equal(imagenDeRevision({ imageUrl: imageUrl + '?size=sm', contentVersion: 3 }), imageUrl + '?size=sm&v=3')
+})
+
+test('FL04 imagenDeRevision conserva URL sin versión e imagen ausente', () => {
+  const imageUrl = '/api/v1/auctions/17/image'
+  assert.equal(imagenDeRevision({ imageUrl }), imageUrl)
+  assert.equal(imagenDeRevision({ imageUrl, contentVersion: null }), imageUrl)
+  assert.equal(imagenDeRevision({ imageUrl: null, contentVersion: 2 }), null)
+  assert.equal(imagenDeRevision({ contentVersion: 2 }), undefined)
+})
+
+test('FL04 imagenDeRevision conserva imágenes mock y externas', () => {
+  for (const imageUrl of ['data:image/png;base64,AA==', 'blob:demo', '/mock/mesa.png', 'https://example.test/a.jpg']) {
+    assert.equal(imagenDeRevision({ imageUrl, contentVersion: 4 }), imageUrl)
+  }
+})
+
+for (const canResubmit of [true, false, undefined]) {
+  test('FL04 recupera una solicitud sin editar tras recarga con canResubmit=' + canResubmit, async t => {
+    const item = {
+      id: 17, title: 'Mesa de madera', description: 'Mesa para cuatro personas en buen estado.',
+      categoryId: 1, startingPrice: 60000, durationHours: 24, imageUrl: '/api/v1/auctions/17/image',
+      status: 'RECHAZADA', contentVersion: 3, reviewRound: 1, canResubmit,
+      createdAt: '2026-12-13T12:00:00Z', rejectionReason: 'Actualizar la imagen.',
+    }
+    const escrituras = []
+    t.mock.method(globalThis, 'fetch', async (url, opciones) => {
+      if (opciones.method === 'GET') {
+        if (url === '/api/v1/auctions/mine') return Response.json([item])
+        if (url === '/api/v1/categories') return Response.json([{ id: 1, name: 'Hogar' }])
+        if (url === '/api/v1/auth/csrf') return Response.json({ token: 'prueba' })
+        throw Error(url)
+      }
+      escrituras.push([opciones.method, url, opciones.headers['X-CSRF-TOKEN']])
+      return Response.json({ ...item, reviewRound: 2, canResubmit: false, status: 'PENDIENTE_REVISION' })
+    })
+    const root = nodo('root')
+    const app = renderer.createApp(MisSubastas)
+    app.provide(routerKey, {})
+    const anterior = globalThis.document
+    globalThis.document = new EventTarget()
+    t.after(() => { app.unmount(); globalThis.document = anterior })
+    app.mount(root)
+    await esperar()
+    const buscar = tag => recorrer(root).find(el => el.tag === tag)
+    const texto = () => recorrer(root).map(el => el.texto).join(' ')
+    assert.equal(buscar('img').props.src, item.imageUrl + '?v=3')
+    const abrir = canResubmit ? 'Revisar cambios guardados y reenviar' : 'Editar y reenviar'
+    recorrer(root).find(el => el.tag === 'button' && el.texto.includes(abrir)).props.onClick()
+    await nextTick()
+    buscar('form').props.onSubmit(new Event('submit'))
+    await esperar()
+    if (canResubmit) {
+      assert.deepEqual(escrituras, [['POST', '/api/v1/auctions/17/resubmit?contentVersion=3', 'prueba']])
+      assert.match(texto(), /Ronda 2/)
+    } else {
+      assert.deepEqual(escrituras, [])
+      assert.match(texto(), /Haz al menos un cambio/)
+    }
+  })
+}

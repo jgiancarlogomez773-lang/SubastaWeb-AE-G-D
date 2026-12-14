@@ -1,5 +1,7 @@
 package com.subastaweb.api;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+
 import com.subastaweb.application.AuctionClosingJob;
 import com.subastaweb.domain.Auction;
 import com.subastaweb.domain.AuctionStatus;
@@ -87,7 +89,7 @@ class BidIntegrationTest {
     private ResultActions submit(User user, long id, String body) throws Exception {
         SessionUser principal = new SessionUser(user.getId(), user.getFullName(), user.getEmail(), user.getRole());
         var auth = UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.authorities());
-        return mvc.perform(post(URL, id).with(authentication(auth)).contentType("application/json")
+        return mvc.perform(post(URL, id).with(csrf()).with(authentication(auth)).contentType("application/json")
                 .content(body));
     }
 
@@ -118,7 +120,7 @@ class BidIntegrationTest {
     @Test
     void rejectsUnauthorizedAndSelfBids() throws Exception {
         long id = auction.getId();
-        mvc.perform(post(URL, id)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("AUTH_REQUIRED"));
+        mvc.perform(post(URL, id).with(csrf())).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("AUTH_REQUIRED"));
         offer(user(Role.ADMIN), id, "50000").andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
         offer(seller, id, "50000").andExpect(status().isForbidden())

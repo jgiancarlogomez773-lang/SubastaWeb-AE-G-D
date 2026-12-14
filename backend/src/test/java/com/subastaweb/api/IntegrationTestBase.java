@@ -1,5 +1,7 @@
 package com.subastaweb.api;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.subastaweb.domain.Category;
 import com.subastaweb.domain.Role;
@@ -109,7 +111,7 @@ abstract class IntegrationTestBase {
     }
 
     protected @NonNull MockHttpSession login(String email, String password) throws Exception {
-        MvcResult result = mvc.perform(post("/api/v1/auth/login")
+        MvcResult result = mvc.perform(post("/api/v1/auth/login").with(csrf())
                 .contentType(Objects.requireNonNull(MediaType.APPLICATION_JSON))
                 .content(jsonOf("email", email, "password", password)))
                 .andExpect(status().isOk())

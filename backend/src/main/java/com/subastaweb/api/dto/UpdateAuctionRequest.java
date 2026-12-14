@@ -5,5 +5,6 @@ public record UpdateAuctionRequest(
         String description,
         Long categoryId,
         Long startingPrice,
-        Integer durationHours) {
+        Integer durationHours,
+        Integer contentVersion) {
 }
