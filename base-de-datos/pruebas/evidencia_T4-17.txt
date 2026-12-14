@@ -1,0 +1,41 @@
+EVIDENCIA T4-17 - E2E y regresion de cierre, pujas y seguridad
+Responsable: Tolo-33 (D08/D09)
+Fecha: 2026-12-13 19:49 -05
+Motor: PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu
+Codigo: main @ 32316f4 (migraciones V1 a V6 sin cambios)
+
+=== 1. Regresion de base de datos en base nueva (regresion_bd_T4-17.ps1, version Linux) ===
+=== Regresion BD T4-17 sobre reg (2026-12-13 19:49 -05) ===
+T2-15 auditoria de moderacion (V4)                         OK: 6 de 6 bloqueos append-only esperados
+T2-16 rondas y versiones                                   T2-16: 9 de 9 pruebas exitosas
+T2-17 edicion concurrente / doble decision                 T2-17: 9 de 9 pruebas exitosas
+T2-18 flujo de moderacion completo                         T2-18: 20 de 20 pruebas exitosas
+T3-15 bids y ganador (V5)                                  T3-15: 19 de 19 pruebas exitosas
+T3-16 indices y bloqueo (V6)                               T3-16: 20 de 20 pruebas exitosas
+T3-18 matriz de pujas y cierre                             T3-18: 24 de 24 pruebas exitosas
+T3-17 100 pujas simultaneas (100/100; 11 aceptadas / 89 rechazadas) T3-17: 11 de 11 pruebas exitosas
+T3-18 doble cierre simultaneo (10 workers x 3)             doble cierre simultaneo: OK
+Base limpia despues de la regresion (filas de prueba)      0 filas
+
+=== 2. Auditoria T4-16 sobre la base de demo despues de la regresion ===
+ T4-16: P0 con 0 inconsistencias (16 controles); P1 con 0 (4 controles) -> APROBADO
+
+=== 3. Acceso por rol y E2E por API ===
+Script: base-de-datos/pruebas/api_roles_T4-17.ps1 (17 pruebas HTTP con la base de demo de T4-15):
+  visitante: catalogo sin subastas privadas, resultado con ganador (alias, sin correo), "Sin ofertas",
+             409 en subasta activa, 401 al pujar y en la bandeja ADMIN
+  vendedor USER: 403 por autopuja, 403 en la bandeja ADMIN
+  compradores USER: 409/422 bajo el minimo, 201 puja valida, 409 al repetir el monto, 409 en FINALIZADA,
+             400/422 importe no entero
+  ADMIN: bandeja con la subasta pendiente de demo, 403 al pujar (solo USER puede pujar)
+Pendiente: ejecutarlo en un PC con el backend corriendo; en este entorno no se puede compilar el backend
+(Maven no tiene acceso a Maven Central).
+
+Cobertura por API ya integrada en main por el equipo (PR #119, #121 y #123), que complementa esta regresion:
+  backend/src/test/java/com/subastaweb/api/BidIntegrationTest.java (pujas, autopuja, minimo, 4 carreras)
+  backend/src/test/java/com/subastaweb/api/AuthorizationIntegrationTest.java (acceso por rol)
+  backend/src/test/java/com/subastaweb/api/AuctionClosingIntegrationTest.java (cierre del job)
+  backend/src/test/java/com/subastaweb/api/AuctionResultIntegrationTest.java (resultado T4-09)
+  base-de-datos/migraciones/evidencia_T3-09_T3-10_Integracion.txt (concurrencia HTTP en PostgreSQL)
+
+Bugs P0 encontrados en esta regresion: 0.

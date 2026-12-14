@@ -1,0 +1,51 @@
+EVIDENCIA T4-15 - Semillas de demo y respaldo de release
+Responsable: Tolo-33 (D08/D09)
+Fecha: 2026-12-13 19:49 -05
+Motor: PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu
+Codigo: main @ 32316f4 (migraciones V1 a V6 sin cambios)
+
+=== 1. Base nueva 'demo' y migraciones V1-V6 (equivalente a Flyway) ===
+OK V1__create_users_categories.sql
+OK V2__create_auctions.sql
+OK V3__seed_categories.sql
+OK V4__create_moderation_audit.sql
+OK V5__create_bids.sql
+OK V6__bids_indexes_and_locking.sql
+
+=== 2. Semillas demo_release_T4-15.sql (claves pasadas por variable, no se muestran) ===
+
+--- Cuentas de prueba creadas ---
+            email             | role  | hash 
+------------------------------+-------+------
+ admin.demo@example.test      | ADMIN | $2a$
+ comprador1.demo@example.test | USER  | $2a$
+ comprador2.demo@example.test | USER  | $2a$
+ usuario.demo@example.test    | USER  | $2a$
+(4 rows)
+
+--- Subastas de demo ---
+ id |                   title                    |       status       | ofertas |  lider  |          resultado          
+----+--------------------------------------------+--------------------+---------+---------+-----------------------------
+  1 | Portatil Lenovo ThinkPad T480 [DEMO]       | FINALIZADA         |       3 | 1020000 | Ganador: oferta 3 (1020000)
+  2 | Lampara de escritorio vintage [DEMO]       | FINALIZADA         |       0 |         | Sin ofertas
+  3 | Bicicleta de ruta talla M [DEMO]           | ACTIVA             |       2 |  470000 | -
+  4 | Guitarra acustica Yamaha C40 [DEMO]        | ACTIVA             |       0 |         | -
+  5 | Coleccion de libros de programacion [DEMO] | PENDIENTE_REVISION |       0 |         | -
+  6 | Audifonos inalambricos Sony [DEMO]         | RECHAZADA          |       0 |         | -
+(6 rows)
+
+
+=== 3. Respaldo (pg_dump -Fc) y restauracion en base nueva ===
+Respaldo creado: 34610 bytes
+Restauracion: OK (sin errores)
+            users | auctions | bids | reviews | eventos | flyway | con ganador | sin ofertas
+original:   4 | 6 | 5 | 5 | 13 | 6 | 1 | 1
+restaurada: 4 | 6 | 5 | 5 | 13 | 6 | 1 | 1
+Comparacion: IDENTICAS
+Triggers en la restaurada: trg_auction_status_events_append_only, trg_bids_enforce_rules, trg_bids_immutable, trg_moderation_reviews_append_only
+
+=== 4. La base restaurada pasa la auditoria T4-16 ===
+ T4-16: P0 con 0 inconsistencias (16 controles); P1 con 0 (4 controles) -> APROBADO
+
+=== 5. Una segunda carga en la misma base se rechaza (proteccion) ===
+ERROR:  Esta base ya tiene las semillas de demo. Usa una base nueva.

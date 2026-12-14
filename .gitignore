@@ -22,3 +22,6 @@
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
+
+# Detalle local de la regresion T4-17 (se genera al correrla)
+base-de-datos/pruebas/regresion_detalle.txt
