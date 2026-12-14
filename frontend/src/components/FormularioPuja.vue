@@ -167,7 +167,9 @@ async function manejarEnvio() {
     const tipo = tipoErrorPuja(e)
     const mensajes = {
       '422': e.message || 'Revisa el importe de la oferta.',
-      '409': 'Otra oferta cambió el precio. Revisa el mínimo actualizado.',
+      '409': e.code === 'BID_BELOW_MINIMUM'
+        ? 'El importe ya no alcanza el mínimo vigente. Revisa el precio y el historial antes de volver a ofertar.'
+        : 'Otra oferta cambió el precio. Revisa el mínimo actualizado.',
       propia: 'No puedes ofertar en tu propia subasta.',
       permiso: 'Tu cuenta no tiene permiso para ofertar.',
       sesion: 'Tu sesión venció. Vuelve a iniciar sesión.',

@@ -175,7 +175,8 @@ for (const origen of ['sondear', 'notificar', '409']) {
       ui.api.enviar = () => Response.json({ code: 'BID_BELOW_MINIMUM' }, { status: 409 })
       await ui.enviar()
       await esperar()
-      assert.match(ui.texto(), /Otra oferta/)
+      assert.ok(ui.texto().includes('El importe ya no alcanza el mínimo vigente. Revisa el precio y el historial antes de volver a ofertar.'))
+      assert.doesNotMatch(ui.texto(), /Otra oferta|Oferta registrada/)
     } else await ui[origen]()
     assert.equal(ui.campo().value, '60000')
     assert.ok(ui.boton().props.disabled)
@@ -188,6 +189,23 @@ for (const origen of ['sondear', 'notificar', '409']) {
     await ui.pulsar('10.000')
     assert.equal(ui.campo().value, '96000')
     assert.equal(ui.api.envios.length, origen === '409' ? 1 : 0)
+  })
+}
+
+for (const code of ['AUCTION_CONFLICT', 'AUCTION_CLOSED']) {
+  test('EN-12 conserva el tratamiento de HTTP 409 para ' + code, async t => {
+    const ui = await montar(t)
+    ui.api.enviar = () => Response.json({ code }, { status: 409 })
+    await ui.enviar()
+    await esperar()
+    assert.deepEqual(ui.api.envios, [{ amount: 60000 }])
+    assert.doesNotMatch(ui.texto(), /El importe ya no alcanza|Oferta registrada/)
+    if (code === 'AUCTION_CLOSED') {
+      assert.match(ui.texto(), /Subasta finalizada/)
+      assert.ok(ui.boton().props.disabled)
+    } else {
+      assert.ok(ui.texto().includes('Otra oferta cambió el precio. Revisa el mínimo actualizado.'))
+    }
   })
 }
 

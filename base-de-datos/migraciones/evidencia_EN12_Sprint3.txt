@@ -1,0 +1,47 @@
+ANEXO TÉCNICO | SPRINT 3 | EN-12
+Tratamiento de BID_BELOW_MINIMUM tras la integración del PR #123
+
+1. Alcance
+El formulario muestra el siguiente texto cuando recibe BID_BELOW_MINIMUM.
+
+«El importe ya no alcanza el mínimo vigente. Revisa el precio y el historial antes de volver a ofertar.»
+
+El código de error indica que el importe resulta insuficiente. Por sí solo
+no identifica a quien realizó la oferta previa. El texto queda sujeto a
+ratificación de Producto. Se conserva el tratamiento de AUCTION_CLOSED,
+los demás conflictos y la pérdida de respuesta sin confirmación HTTP.
+
+2. Procedencia y traslado
+Base probada en el paso 264 junto con el parche local
+8b9ad2685f87e7c8e42e2dcfa1dd0f4733cfc10b
+Base de la rama correctiva tras el merge del PR #123
+32316f46573ba4577961f8bcfcc884c5e900ca3d
+La única diferencia entre ambas bases es el PDF de diseño de Sprint 4.
+SHA256 del parche aplicado a los dos archivos del frontend
+747BFAFFAE1B6AFCFA69F0F15F799A0C2F294A25D1BCF808CC5BBE0FBCFDCEF4
+
+SHA256 de los archivos probados y trasladados, con los finales de línea locales
+frontend/src/components/FormularioPuja.vue
+0B2FEE42B95E77B797C6E96E370FC962F0B2AB0F742A95528B528CD18117F505
+frontend/tests/detallePujas.test.js
+50DF0757D0030A6EFB4B57D7D8817FCD3983D052D42F07A9947D9B16A6D1CD52
+
+3. Evidencia del paso 264
+Con VITE_USAR_MOCK=false pasaron 53 de 53 pruebas frontend y el build.
+C1 con conexión nueva pasó. Al descartarse el 201 se mostró el mensaje
+de incertidumbre aprobado. C2 pasó con un 201, un 409 y una sola oferta
+persistida. Solo el participante que recibió el 201 vio éxito.
+
+C1 con conexión reutilizada falló el criterio de un único POST físico.
+Se observaron una llamada JavaScript, una solicitud CDP y dos POST en
+el proxy. Tras descartar el 201 se recibió un 409 BID_BELOW_MINIMUM.
+El mensaje neutral se mantuvo tras el sondeo. Se persistió una única
+oferta y no se observó falso éxito. Node terminó con código 2 y el
+laboratorio con código 1. La limpieza finalizó correctamente.
+
+4. Límites
+El paso 266 verificó la identidad del código sin repetir pruebas.
+Los resultados corresponden al paso 264. La causa del segundo POST
+no quedó confirmada. La persistencia observada en estos escenarios
+no garantiza idempotencia. Quedan pendientes la ratificación del texto
+y la decisión de Producto sobre retransmisiones y efecto único.
