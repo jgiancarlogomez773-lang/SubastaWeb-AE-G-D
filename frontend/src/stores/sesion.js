@@ -30,7 +30,8 @@ export async function entrar(email, password) {
 export async function salir() {
   try {
     await cerrarSesion()
-  } finally {
-    sesion.usuario = null
+  } catch (error) {
+    if (error.status !== 401) throw error
   }
+  sesion.usuario = null
 }

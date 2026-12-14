@@ -1,7 +1,9 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { mensajeConflicto } from '../services/moderacion.js'
 import {
   obtenerPendientesAdmin,
+  imagenDeRevision,
   aprobarSolicitudAdmin,
   rechazarSolicitudAdmin,
 } from '../services/subastas'
@@ -72,8 +74,8 @@ function iniciarRechazo() {
   mostrandoRechazo.value = true
 }
 
-async function manejarConflicto409(titulo) {
-  avisoConflicto.value = `Otro administrador ya decidió la solicitud «${titulo}». La bandeja se actualizó.`
+async function manejarConflicto409(titulo, code) {
+  avisoConflicto.value = mensajeConflicto(titulo, code)
   volverABandeja()
   await cargarBandeja()
 }
@@ -91,7 +93,7 @@ async function confirmarAprobacion() {
     volverABandeja()
   } catch (e) {
     if (e.status === 409) {
-      await manejarConflicto409(actual.title)
+      await manejarConflicto409(actual.title, e.code)
     } else if (e.status === 403) {
       errorAccion.value = 'No tienes permiso para moderar solicitudes.'
     } else if (e.status !== 401) {
@@ -121,7 +123,7 @@ async function confirmarRechazo() {
     volverABandeja()
   } catch (e) {
     if (e.status === 409) {
-      await manejarConflicto409(actual.title)
+      await manejarConflicto409(actual.title, e.code)
     } else if (e.status === 422) {
       errorMotivo.value = 'El motivo debe tener entre 10 y 500 caracteres.'
     } else if (e.status === 403) {
@@ -143,7 +145,7 @@ async function cargarBandeja() {
     pendientes.value = lista.filter((s) => !s.status || s.status === 'PENDIENTE_REVISION')
   } catch (e) {
     if (e.status === 403) {
-      error.value = 'No tienes permiso para acceder a esta sección.'
+      error.value = 'Esta sección es solo para administradores.'
     } else if (e.status !== 401) {
       error.value = 'No pudimos cargar la bandeja. Revisa tu conexión e inténtalo de nuevo.'
     }
@@ -172,7 +174,7 @@ onMounted(cargarBandeja)
         <div class="marco-imagen">
           <img
             v-if="seleccionada.imageUrl" @error="seleccionada.imageUrl = null"
-            :src="seleccionada.imageUrl"
+            :src="imagenDeRevision(seleccionada)"
             :alt="seleccionada.title"
           />
           <div v-else class="placeholder-imagen" aria-hidden="true">
@@ -344,7 +346,7 @@ onMounted(cargarBandeja)
       </div>
 
       <div v-else-if="cargando" class="estado-caja" role="status">
-        <p>Cargando…</p>
+        <p>Cargando solicitudes…</p>
       </div>
 
       <div v-else-if="!pendientes.length" class="estado-caja">
@@ -371,7 +373,7 @@ onMounted(cargarBandeja)
                 <td>
                   <div class="celda-articulo">
                     <span class="miniatura-tabla" aria-hidden="true">
-                      <img v-if="item.imageUrl" @error="item.imageUrl = null" :src="item.imageUrl" :alt="item.title" />
+                      <img v-if="item.imageUrl" @error="item.imageUrl = null" :src="imagenDeRevision(item)" :alt="item.title" />
                       <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                         <rect x="3" y="3" width="18" height="18" rx="3" />
                         <circle cx="8.5" cy="8.5" r="1.5" />

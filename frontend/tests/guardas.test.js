@@ -17,7 +17,7 @@ test('ruta privada con sesión permite', () => {
 })
 test('USER en ruta ADMIN va a 403', () => {
   const r = decidirAcceso({ name: 'admin', meta: { requiereSesion: true, rol: 'ADMIN' } }, user)
-  assert.deepEqual(r, { name: 'prohibido' })
+  assert.deepEqual(r, { name: 'prohibido', query: { seccion: 'admin' } })
 })
 test('ADMIN en ruta ADMIN permite', () => {
   assert.equal(decidirAcceso({ name: 'admin', meta: { requiereSesion: true, rol: 'ADMIN' } }, admin), true)

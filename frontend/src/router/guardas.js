@@ -10,7 +10,9 @@ export function decidirAcceso(to, usuario) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
   if (meta.rol && usuario && usuario.role !== meta.rol) {
-    return { name: 'prohibido' }
+    return meta.rol === 'ADMIN'
+      ? { name: 'prohibido', query: { seccion: 'admin' } }
+      : { name: 'prohibido' }
   }
   return true
 }

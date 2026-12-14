@@ -23,6 +23,15 @@
 - [ ] Dado el vendedor, cuando intenta ofertar, entonces se rechaza.
 - [ ] Dado dos ofertas simultáneas por debajo del nuevo mínimo, cuando compiten, entonces solo persiste la válida.
 
+**Mensajes de HU-10 · D03 y D08** ([#133, ratificación de PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7686711115)).
+
+- Validación local por debajo del mínimo → «Tu oferta debe ser de al menos [mínimo vigente] COP.»
+- HTTP 409 `BID_BELOW_MINIMUM` → «El importe ya no alcanza el mínimo vigente. Revisa el precio y el historial antes de volver a ofertar.» Se refresca el detalle y se muestra `minNextBid`. El código por sí solo no identifica quién ofertó.
+- HTTP 409 `AUCTION_CLOSED` → «Esta subasta ya terminó; no se aceptan más ofertas.» Se bloquea el envío.
+- EN-12 → «No pudimos confirmar si tu oferta se registró. Actualiza la subasta antes de volver a intentarlo.» Consultar precio e historial antes de decidir si se reintenta. La aplicación no repite automáticamente el POST. Según [D09 · PO-02, 14/12/2026](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7695306970), se acepta que el transporte del navegador pueda repetirlo. Si el primer envío se registró y el segundo devuelve 409 por mínimo insuficiente, se mantiene D03. Se conserva la implementación sin añadir idempotencia.
+
+**D07.** Las pujas se almacenan en `NUMERIC(14,0)`. V8 permite 15 dígitos únicamente en la suma interna del líder y el incremento. Si el mínimo supera el rango almacenable, ninguna oferta representable lo alcanza. Se mantiene el vencimiento previsto.
+
 ### HU-11 — Precio actual e historial
 **Historia:** Como visitante, quiero observar precio líder e historial público.  
 **Prioridad:** Debe · **RF:** RF-PUJ-04  
@@ -129,3 +138,4 @@
 | --- | --- | --- |
 | 13/12/2026 | Códigos estables completados con los que ya usa la API (`INVALID_CREDENTIALS`, `EMAIL_ALREADY_REGISTERED`, `AUCTION_CONFLICT`, `MODERATION_CONFLICT`, `VALIDATION_ERROR`). | PO-01 |
 | 13/12/2026 | Se documenta la respuesta paginada del historial de pujas, con `placedAt`. | PO-01 |
+| 14/12/2026 | EN-12 y E16 aceptados bajo D09. [Certificación local](../Docs/10_Actas/Certificacion_Tecnica_273_MVP.md). | [D09 · PO-02, 14/12/2026](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7695306970) |

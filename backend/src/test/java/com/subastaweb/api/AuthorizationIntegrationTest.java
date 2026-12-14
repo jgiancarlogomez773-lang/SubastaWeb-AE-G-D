@@ -1,5 +1,7 @@
 package com.subastaweb.api;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+
 import com.subastaweb.domain.Role;
 import java.util.Objects;
 import org.junit.jupiter.api.Test;
@@ -15,6 +17,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** T1-14: pruebas negativas 401 / 403 / 404 que no exponen datos privados. */
 class AuthorizationIntegrationTest extends IntegrationTestBase {
+
+        @Test
+        void adminCannotListSellerRequests() throws Exception {
+                createUser("admin.mine@example.test", PASSWORD, Role.ADMIN);
+                mvc.perform(get("/api/v1/auctions/mine").session(login("admin.mine@example.test", PASSWORD)))
+                                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        }
 
         private static final String PASSWORD = "ClaveSegura123";
 
@@ -54,7 +63,7 @@ class AuthorizationIntegrationTest extends IntegrationTestBase {
                 createUser("admin@example.test", PASSWORD, Role.ADMIN);
                 MockHttpSession session = login("admin@example.test", PASSWORD);
 
-                mvc.perform(multipart("/api/v1/auctions").session(Objects.requireNonNull(session)))
+                mvc.perform(multipart("/api/v1/auctions").with(csrf()).session(Objects.requireNonNull(session)))
                                 .andExpect(status().isForbidden())
                                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
         }
@@ -102,7 +111,7 @@ class AuthorizationIntegrationTest extends IntegrationTestBase {
 
         @Test
         void moderationWithoutSessionReturns401() throws Exception {
-                mvc.perform(post("/api/v1/admin/auctions/1/review")
+                mvc.perform(post("/api/v1/admin/auctions/1/review").with(csrf())
                                 .contentType(Objects.requireNonNull(MediaType.APPLICATION_JSON))
                                 .content("""
                                                 {
@@ -122,7 +131,7 @@ class AuthorizationIntegrationTest extends IntegrationTestBase {
                 createUser("user@example.test", PASSWORD, Role.USER);
                 MockHttpSession session = login("user@example.test", PASSWORD);
 
-                mvc.perform(post("/api/v1/admin/auctions/1/review")
+                mvc.perform(post("/api/v1/admin/auctions/1/review").with(csrf())
                                 .session(Objects.requireNonNull(session))
                                 .contentType(Objects.requireNonNull(MediaType.APPLICATION_JSON))
                                 .content("""

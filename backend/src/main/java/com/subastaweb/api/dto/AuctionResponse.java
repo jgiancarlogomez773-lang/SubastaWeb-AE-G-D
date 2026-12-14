@@ -18,7 +18,8 @@ public record AuctionResponse(
         int contentVersion,
         Instant startsAt,
         Instant endsAt,
-        String rejectionReason) {
+        String rejectionReason,
+        boolean canResubmit) {
 
     public static AuctionResponse from(Auction auction) {
         return from(auction, null);
@@ -40,6 +41,8 @@ public record AuctionResponse(
                 auction.getContentVersion(),
                 auction.getStartsAt(),
                 auction.getEndsAt(),
-                rejectionReason);
+                rejectionReason,
+                auction.getStatus() == com.subastaweb.domain.AuctionStatus.RECHAZADA
+                        && auction.getContentVersion() > auction.getRejectedContentVersion());
     }
 }

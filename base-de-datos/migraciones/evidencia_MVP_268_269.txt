@@ -1,0 +1,174 @@
+SUBASTAWEB | EVIDENCIA TÉCNICA MVP | PASOS 268, 269 Y 270
+Fecha local de la validación: 13 de diciembre de 2026 (Colombia)
+Base de la rama: 32316f46573ba4577961f8bcfcc884c5e900ca3d
+Rama: fix/mvp-seguridad-imagenes-moderacion
+Alcance: cambios locales sobre la base indicada, sin integrar el PR 126.
+No acredita aceptación de Producto ni certificación del MVP completo.
+
+1. PROCEDENCIA Y MÉTODO
+
+Paso 268. 33 archivos de trabajo, incluidos tres nuevos. SHA256 del inventario:
+DE1D664CC861713229552170205C19BE72C3A137E59EF7DAE7A8B37B6082B77F
+Paso 269. 34 archivos antes de este anexo. SHA256 del inventario:
+2A4300554AC24C2E77DF54FF04C23659B66A99841B4D2DDE0D4B3B9D4752E185
+Cada línea contiene SHA256 en mayúsculas, dos espacios y ruta relativa con /.
+Primero los archivos modificados según git diff --name-only y después los
+nuevos según git ls-files --others --exclude-standard. UTF-8 sin BOM y CRLF.
+Los hashes corresponden a los bytes locales, antes de la normalización de Git.
+
+2. TRAZABILIDAD Y CRITERIOS OBSERVADOS
+
+F-01. SRS v4 130, 422, 575 y TRD v4 43. T1-04/05/06/09/10/14.
+Token CSRF de sesión para escrituras JSON y multipart, rotación tras login,
+rechazo de tokens ausentes, inválidos y anteriores al acceso. No se reintentan
+escrituras automáticamente desde la aplicación Vue. El transporte podría retransmitir. Las pruebas de autorización
+que requieren superar CSRF conservan sus expectativas de rol y sesión.
+
+F-02, F-03, F-04. Acta G1-01 línea 20, RN-15, RNF-ACC-01, modelo v4 línea 80.
+T1-07/08/12/16. Contenido decodificable JPEG, PNG y WebP, máximo 3 MiB,
+rechazo de archivos vacíos, truncados o repetidos en las muestras probadas.
+V7 limita position a 1 y conserva UNIQUE (auction_id, position) de V2.
+La aplicación exige imagen al crear. V7 sola no impide cero filas.
+El foco de ambos selectores se comprobó por teclado. No se certifica WCAG.
+
+S2-F05. HU-06, FL04 líneas 87-96, T2-04/10/16/17/18.
+PATCH JSON existente y multipart con data e image. El propietario edita
+RECHAZADA. El cambio de contenido aumenta la versión. El reenvío comprueba
+la versión informada, incrementa la ronda y pasa a PENDIENTE_REVISION.
+El paso 269 añade canResubmit a la respuesta de la solicitud. Se calcula
+con estado y versiones persistidas. Una recarga permite recuperar la acción
+sin otra edición. La URL de revisión privada distingue la versión visual.
+
+S2-F06. Contrato S2 línea 70, T2-09 y T1-14. /auctions/mine exige USER.
+S2-F07. Contrato S2 líneas 87 y 145, T2-05/06/11/12. La interfaz distingue
+STALE_REVIEW de MODERATION_CONFLICT y no atribuye un 409 genérico a terceros.
+T2-07/08/13/14 y T3-04. Se comprueban catálogo, detalle, una puja y logout.
+
+3. PROCEDENCIA DE LAS EJECUCIONES
+
+268. 102/102 pruebas backend en ocho clases, 55/55 frontend y build.
+PostgreSQL real y HTTP comprobaron CSRF, permisos, JPEG/PNG/WebP, multipart
+repetido (422), ambos conflictos (409) y cierre de sesión. El primer control
+SQL falló por un delimitador mal generado. La corrección aislada comprobó
+el rechazo de una segunda posición. Chrome con API simulada comprobó foco
+y reintento en la misma página. No se atribuye a ese paso la recarga real.
+
+269. 60/60 pruebas backend locales, sin fallos, errores ni omisiones.
+29 AuctionIntegrationTest y 5 MyAuctionsIntegrationTest repiten la selección
+de 268. Se ampliaron aserciones de recuperación en AuctionIntegrationTest. Otras 26 ejecuciones:
+AuctionClockIntegrationTest 1, AuctionClosingIntegrationTest 4,
+AuctionResultIntegrationTest 6, CategoryIntegrationTest 3,
+PublicAuctionDetailTest 3, AuctionAccessPolicyTest 6 y
+AuctionRejectedResubmitTest 3. No se suman como casos únicos históricos.
+Build de producción con VITE_USAR_MOCK=false aprobado tras cada cambio Vue.
+Las 55 pruebas de frontend son históricas de 268. El cambio de imagen se
+comprobó con el build final y el navegador real.
+
+4. POSTGRESQL 16.16 Y FLYWAY
+
+Ejecución 98a8393393d14a14939f4cd13668c7d8. Dos bases independientes
+migradas hasta V6 y pobladas antes de intentar V7. SHA256 conjunto de filas
+de subastas, metadatos y SHA256 de cada archivo ordenados por ID de imagen.
+Compatible, 1 fila antes y después, V7 aplicada. Hash idéntico:
+44da60be602c8dd4adf15aaa4a0832a30a0e06233b8c9bc7f545033faab75a50
+Incompatible, 2 filas antes y después. SQLSTATE 23514 por ck_mvp_single_image.
+V7 no registrada como exitosa. Hash idéntico:
+2c82d2d2b6f7e042b03daa57c82d97b5c560c2ab2d25cb15fb4d850ffc28b3fe
+No se borraron ni seleccionaron imágenes para forzar la migración.
+
+Otra base aislada con Spring Boot y Flyway V1-V7. Una restricción temporal
+rechazó la sustitución JPEG al persistir (HTTP 500 INTERNAL_ERROR provocado).
+Se conservaron título, estado RECHAZADA, versión 1, ronda 1, clave anterior
+e inventario físico. SHA256 del inventario antes y después:
+61d08ad9ae8e11f153853138971e521475e91e121cbc88946371fbeed3a80c25
+
+Dos sesiones del mismo vendedor. En cada carrera se observaron dos sesiones
+bloqueadas en PostgreSQL. Dos ediciones desde versión 1 produjeron 200 y 409
+AUCTION_CONFLICT, con versión final 2. Un PATCH sin versión fue aceptado
+y elevó a 3. Edición frente a reenvío con versión 3 produjo 200 y 409.
+Ganó la edición, versión 4, ronda 1. Un reenvío posterior alcanzó ronda 2.
+En otro registro, el reenvío sin versión y sin cambios devolvió 409. Tras
+un cambio, PATCH y reenvío sin versión fueron aceptados. La compatibilidad
+no previene escrituras desactualizadas de clientes que omiten la versión.
+
+5. RECORRIDO EN CHROME 158.0.8127.108, SPRING BOOT Y POSTGRESQL
+
+Primer intento. Espera agotada en /registro. Los controles SQL del apartado 4
+sí terminaron. Segundo intento f8bee83791e145aaba757340ad88df96. El JPEG
+almacenado coincidió con el enviado pero la lectura del píxel no coincidió
+con lo esperado al cambiar la imagen. No se determinó la causa exacta.
+Se distinguió la versión en la URL y se esperó la decodificación en el control.
+
+Recorrido completo 50de5eb6f7e4458aa197d79c44c9cb87. Datos sintéticos.
+Tres registros 201 e inicios 200. Rol ADMIN asignado solo en la base temporal.
+ADMIN en mine y USER en la cola administrativa recibieron 403. Anónimo en
+mine recibió 401. Logout sin token dio 403 y la sesión siguió activa.
+Publicación 201. Imagen privada 404 para anónimo y otro usuario. Detalle
+privado 404 para anónimo. Rechazo 200. Un PATCH multipart 200 sustituyó
+la imagen. El primer reenvío falló por una restricción temporal de laboratorio
+(500 provocado). La edición se conservó en versión 2 y ronda 1.
+Tras recarga completa se comprobó la imagen nueva y se reenvió sin otro
+PATCH. Reenvío 200, versión 2, ronda 2. Aprobación 200. El catálogo y el
+detalle anónimos mostraron el JPEG. Píxel de referencia RGBA del PNG
+245,245,220,255 y del JPEG 72,61,139,255 tras decodificación.
+Puja 201, una fila por 60000 COP. Logout 204 y sesión posterior 401.
+Todas las escrituras exitosas observadas desde el navegador enviaron CSRF.
+11 capturas privadas del recorrido final, 7 móviles a 375 x 812 y 4 en
+escritorio. Sin desbordamiento horizontal del documento en esas muestras.
+El laboratorio comprobó foco, estilos y contenido. No certifica otros motores.
+
+6. LÍMITES Y PENDIENTES
+
+La limpieza de archivos usa callbacks de transacción. Una interrupción de
+proceso, un resultado transaccional incierto o un fallo de borrado requieren
+reconciliación operativa. No se probó recuperación ante caída física.
+Se observó una intercalación de cada carrera. No se garantiza el orden contrario.
+Pendientes de Producto: límites preventivos de 16384 píxeles por dimensión
+y 24 millones de píxeles, interpretación de restaurar el contenido rechazado,
+y retransmisiones e idempotencia EN-12. Este cambio no implementa idempotencia.
+No se aplicaron migraciones fuera del laboratorio. No se incluyen registros
+privados, datos de sesión, capturas ni configuraciones de laboratorio.
+
+7. VERIFICACIÓN PREVIA AL COMMIT | PASO 270
+
+Se conserva el código de producción de 269. Solo cambian este anexo y
+frontend/tests/detallePujas.test.js. SHA256 del archivo de pruebas ejecutado
+5D62BE042FB2785CE788050D4441B7D2F5904EEFE82C1F2037E2F0C1F11740DE
+
+Frontend con VITE_USAR_MOCK=false, 61/61, sin omisiones. Se repite la suite
+de 55 y se añaden seis pruebas FL04 con respuestas controladas. canResubmit
+verdadero permite POST con versión y CSRF sin PATCH tras montar la vista.
+Falso o ausente bloquea el reenvío sin cambios. imagenDeRevision conserva
+parámetros, URL sin versión, ausencia de imagen y fuentes mock y externas.
+La recarga real en navegador corresponde al paso 269.
+
+Backend local, 18/18 unitarias adicionales. BidConstraintTest 6,
+BidServiceTest 5, CategoryServiceTest 2 y AuctionCloseTest 5. No requieren
+H2. El inventario de 19 clases *Test queda cubierto por selecciones de
+268, 269 y 270. 102 + 60 + 18 ejecuciones, con 34 repetidas por clase.
+146 al contar solo la última selección de cada clase. No fue una ejecución
+única sobre la última revisión. IntegrationTestBase es soporte abstracto.
+
+PostgreSQL 16.16, dos bases temporales con Flyway V1-V7. Se repiten en
+otro motor BidIntegrationTest 12/12 y BidSessionIntegrationTest 12/12 por
+la adaptación CSRF. BloqueBPostgresIT 1/1 compuesto con HTTP real y CSRF.
+BidTriggerPostgresIT queda como antecedente SQL de S3, sin ejecución nueva
+ni atribución de su resultado a V7. No se repitieron los laboratorios 269.
+
+Ejecución 3b87786716a14fa4b20b2b659312e48e. 20 sesiones verificadas.
+Grupo    HTTP 201    HTTP 409    filas SQL    máximo COP
+A            1          19           1            50000
+B            2          18           2            64250
+C            5          15           6            70500
+C incluye una puja previa en SQL. Los repartos dependen del orden de llegada.
+Cuatro cierres dobles con un único evento por subasta. Ofertas tardías
+409 AUCTION_CLOSED sin inserción. Puja de 55500 antes del límite, bloqueo
+observado y ganador correcto tras confirmar la transacción. Cero anomalías
+en los ocho controles SQL. SHA256 del registro original bloque-b.txt
+1924202AB3CE29581642CB988A665EA4B22820749FBDB1BAEC4C7F2C878C4A66
+
+El parche del PR 126 sobre la base indicada, hasta
+90e7a55ec2c2f17b7d68a30a21e3944acf89ba2c, pasó git apply --check.
+No se aplicó ni se ejecutó la combinación. Quedan para Producto el mensaje
+BID_BELOW_MINIMUM, el alcance de EN-12, la exigencia de contentVersion,
+el límite monetario superior y los textos contractuales, además del apartado 6.

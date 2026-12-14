@@ -5,6 +5,11 @@ import { pedir, ErrorApi, registrarSesionExpirada } from '../src/services/api.js
 function simular(status, cuerpo) {
   const llamadas = []
   globalThis.fetch = async (url, opciones) => {
+    if (url === '/api/v1/auth/csrf') {
+      assert.equal(opciones.method, 'GET')
+      return Response.json({ token: 'prueba' })
+    }
+    if (opciones.method !== 'GET') assert.equal(opciones.headers['X-CSRF-TOKEN'], 'prueba')
     llamadas.push({ url, opciones })
     return { status, ok: status >= 200 && status < 300, json: async () => cuerpo }
   }

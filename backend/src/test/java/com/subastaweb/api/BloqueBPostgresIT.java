@@ -50,6 +50,12 @@ class BloqueBPostgresIT {
     HttpResponse<String> request(String path,String cookie,String body) throws Exception {
         var req=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/v1/"+path))
                 .timeout(Duration.ofSeconds(30));
+        if (body != null) {
+            var csrf = request("auth/csrf", cookie, null);
+            assertEquals(200, csrf.statusCode());
+            if (cookie == null) cookie = csrf.headers().firstValue("set-cookie").orElseThrow().split(";", 2)[0];
+            req.header("X-CSRF-TOKEN", json.readTree(csrf.body()).get("token").asText());
+        }
         if(cookie!=null) req.header("Cookie",cookie);
         if(body!=null) req.header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(body));
         return client.send(req.build(),HttpResponse.BodyHandlers.ofString());
@@ -59,10 +65,10 @@ class BloqueBPostgresIT {
         assertEquals(System.getenv("S3_LAB"),db.queryForObject("select current_database()",String.class));
         assertEquals(1,number("select count(*) where inet_server_addr()='127.0.0.1' and inet_server_port()=?",
                 Integer.parseInt(System.getenv("PGPORT"))));
-        assertEquals("1,2,3,4,5,6",db.queryForObject(
+        assertEquals("1,2,3,4,5,6,7,8",db.queryForObject(
                 "select string_agg(version,',' order by installed_rank) from flyway_schema_history where success",String.class));
         assertEquals(0,number("select count(*) from auctions"));
-        log.add("PostgreSQL "+db.queryForObject("show server_version",String.class)+" Flyway 1-6. HTTP loopback "+port);
+        log.add("PostgreSQL "+db.queryForObject("show server_version",String.class)+" Flyway 1-8. HTTP loopback "+port);
         String secret=UUID.randomUUID().toString();
         String encoded=encoder.encode(secret);
         seller=users.save(new User("Vendedor laboratorio","seller@example.test",encoded,Role.USER)).getId();

@@ -33,6 +33,13 @@ public class AuthController {
         this.sessionLogin = sessionLogin;
     }
 
+    @GetMapping("/csrf")
+    public ResponseEntity<java.util.Map<String, String>> csrf(
+            org.springframework.security.web.csrf.CsrfToken token) {
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(java.util.Map.of("token", token.getToken()));
+    }
+
     @PostMapping("/register")
     public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
         User user = authService.register(request.fullName(), request.email(), request.password());

@@ -132,7 +132,7 @@ function validarMontoLocal(valorNumero) {
     return 'El monto debe ser un número entero en COP.'
   }
   if (valorNumero < montoMinimo.value) {
-    return `El importe es insuficiente para una nueva oferta. Elige al menos ${moneda.format(montoMinimo.value)} COP.`
+    return `Tu oferta debe ser de al menos ${moneda.format(montoMinimo.value)} COP.`
   }
   if (valorNumero === ultimoAceptado.value) {
     return 'Ya registraste este importe. Espera el mínimo actualizado para volver a ofertar.'
@@ -167,11 +167,13 @@ async function manejarEnvio() {
     const tipo = tipoErrorPuja(e)
     const mensajes = {
       '422': e.message || 'Revisa el importe de la oferta.',
-      '409': 'Otra oferta cambió el precio. Revisa el mínimo actualizado.',
+      '409': e.code === 'BID_BELOW_MINIMUM'
+        ? 'El importe ya no alcanza el mínimo vigente. Revisa el precio y el historial antes de volver a ofertar.'
+        : 'No se pudo registrar la oferta. Revisa el mínimo actualizado.',
       propia: 'No puedes ofertar en tu propia subasta.',
       permiso: 'Tu cuenta no tiene permiso para ofertar.',
       sesion: 'Tu sesión venció. Vuelve a iniciar sesión.',
-      cerrada: 'La subasta no admite más ofertas.',
+      cerrada: 'Esta subasta ya terminó; no se aceptan más ofertas.',
       privada: 'Subasta no disponible.',
       red: 'No pudimos confirmar si tu oferta se registró. Actualiza la subasta antes de volver a intentarlo.',
     }

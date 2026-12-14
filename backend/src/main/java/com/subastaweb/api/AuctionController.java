@@ -33,6 +33,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.multipart.MultipartHttpServletRequest;
+import org.springframework.web.bind.annotation.RequestPart;
 
 @RestController
 @RequestMapping("/api/v1/auctions")
@@ -90,8 +92,9 @@ public class AuctionController {
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<AuctionResponse> create(@Valid @ModelAttribute CreateAuctionForm form,
+    public ResponseEntity<AuctionResponse> create(@Valid @ModelAttribute CreateAuctionForm form, MultipartHttpServletRequest request,
             @AuthenticationPrincipal SessionUser user) throws IOException {
+        checkSingleImage(request);
         MultipartFile file = form.getImage();
         byte[] image = (file == null || file.isEmpty()) ? null : file.getBytes();
         Auction auction = auctionService.create(user.id(), new CreateAuctionCommand(
@@ -109,19 +112,39 @@ public class AuctionController {
         return ResponseEntity.ok(mine);
     }
 
-    @PatchMapping("/{id}")
+    private static void checkSingleImage(MultipartHttpServletRequest request) {
+        if (request.getFiles("image").size() > 1) {
+            throw new com.subastaweb.domain.DomainException(com.subastaweb.domain.ErrorCode.INVALID_IMAGE,
+                    "Solo se admite una imagen.");
+        }
+    }
+
+    @PatchMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<AuctionResponse> patchImage(@PathVariable Long id,
+            @RequestPart("data") UpdateAuctionRequest body, MultipartHttpServletRequest request,
+            @AuthenticationPrincipal SessionUser user) throws IOException {
+        checkSingleImage(request);
+        MultipartFile file = request.getFile("image");
+        return update(id, body, user, file == null ? null : file.getBytes());
+    }
+
+    @PatchMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<AuctionResponse> patch(@PathVariable Long id,
             @RequestBody UpdateAuctionRequest body,
             @AuthenticationPrincipal SessionUser user) {
         if (user == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
+        return update(id, body, user, null);
+    }
+
+    private ResponseEntity<AuctionResponse> update(Long id, UpdateAuctionRequest body, SessionUser user, byte[] image) {
         AuctionResponse updated = auctionService.patchRejectedResponse(user.id(), id, new UpdateAuctionCommand(
                 body.title(),
                 body.description(),
                 body.categoryId(),
                 body.startingPrice(),
-                body.durationHours()));
+                body.durationHours(), body.contentVersion(), image));
         return ResponseEntity.ok(updated);
     }
 
