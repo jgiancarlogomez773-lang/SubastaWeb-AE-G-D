@@ -7,12 +7,12 @@
 - Sprint vigente: Sprint 4.
 - PO-01: jgiancarlogomez773-lang.
 - PO-02: Joseber32.
-- Coordinación: SM-01.
+- Coordinación: SM-01 (eljefewichi23-sketch).
 - Referencia: Issue #133.
 
 ## 2. Antecedentes
 
-El SRS vigente establece que PO-01 tiene la responsabilidad final sobre la priorización, las decisiones de Producto y la aceptación, mientras que PO-02 realiza actividades de análisis, definición de criterios y soporte de validación.
+Antes de la ampliación, el SRS establecía que PO-01 tenía la responsabilidad final sobre la priorización, las decisiones de Producto y la aceptación, mientras que PO-02 realizaba actividades de análisis, definición de criterios y soporte de validación.
 
 Con el objetivo de garantizar la continuidad del proyecto y evitar impedimentos asociados a la disponibilidad de sus responsables, PO-01 ha autorizado expresamente una ampliación autónoma y no exclusiva de las facultades de PO-02.
 
@@ -35,8 +35,7 @@ La ampliación comprende:
 - Revisión y aprobación de entregables.
 - Aprobación de Pull Requests en materia de Producto.
 - Cierre y aceptación del MVP.
-- Validación y cierre de los sprints.
-- Desarrollo y validación del Sprint 4.
+- Validación y cierre de los sprints pendientes, incluido el Sprint 4.
 - Validación de la demostración.
 - Aceptación final del proyecto.
 - Entrega definitiva y cierre formal.
@@ -57,15 +56,17 @@ La ampliación de responsabilidades:
 - No autoriza automáticamente la fusión de Pull Requests.
 - No modifica los permisos técnicos de GitHub.
 - No implica la aceptación anticipada del producto.
-- No modifica retrospectivamente las aprobaciones históricas.
+- No modifica aprobaciones ni asignaciones históricas, validaciones previas a la línea base, dependencias o condiciones P0.
 - Mantiene los procedimientos de control de cambios.
-- Respeta las reglas académicas aplicables.
+- La compatibilidad con las reglas académicas externas sigue pendiente de verificación.
+
+PO-02 mantuvo la aprobación condicionada de los PR #126 y #130. La aprobación definitiva sigue sujeta a la validación técnica conjunta, las pruebas de regresión y las precauciones de la migración V7.
 
 Las decisiones adoptadas deberán quedar registradas en los medios oficiales del proyecto.
 
 ## 7. Vigencia
 
-La autorización comprende todo el periodo restante del proyecto SubastaWeb, hasta su cierre formal y entrega definitiva, una vez cumplidas las condiciones de formalización aplicables.
+La autorización interna rige desde su confirmación expresa por PO-01 el 13/12/2026 a las 22:27:41 (Bogotá, UTC−5) hasta el cierre formal y la entrega definitiva de SubastaWeb. SM-01 registró el acuerdo a las 22:34:52 y PO-02 lo aceptó a las 22:35:59 del mismo día. La formalización documental deja constancia de la autorización y no aplaza su inicio ni acredita compatibilidad académica externa.
 
 No se limita al cierre del MVP ni a una jornada específica de trabajo.
 
@@ -75,22 +76,22 @@ No se limita al cierre del MVP ni a una jornada específica de trabajo.
   https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133
 
 - Autorización expresa de PO-01:
-  [ENLACE PERMANENTE AL COMENTARIO]
+  https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7686572124
 
 - Registro de coordinación de SM-01:
-  [ENLACE PERMANENTE AL COMENTARIO]
+  https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7686692152
 
 - Aceptación expresa de PO-02:
-  [ENLACE PERMANENTE AL COMENTARIO]
+  https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7686711115
 
 ## 9. Control de formalización
 
 - [x] Autorización expresa de PO-01 publicada.
-- [ ] Registro de coordinación por SM-01.
-- [ ] Aceptación expresa de PO-02.
+- [x] Registro de coordinación por SM-01.
+- [x] Aceptación expresa de PO-02.
 - [ ] Compatibilidad con las reglas académicas verificada.
-- [ ] Coherencia y trazabilidad con el SRS verificadas.
-- [ ] Acta integrada en el repositorio.
+- [x] Coherencia y trazabilidad con el SRS verificadas.
+- [x] Acta integrada en el repositorio.
 
 ## 10. Responsables
 
@@ -98,6 +99,6 @@ No se limita al cierre del MVP ni a una jornada específica de trabajo.
 |---|---|---|
 | PO-01 | jgiancarlogomez773-lang | Autorización |
 | PO-02 | Joseber32 | Aceptación |
-| SM-01 | [USUARIO DE GITHUB] | Coordinación y formalización |
+| SM-01 | eljefewichi23-sketch | Coordinación y formalización |
 
 Este documento registra la ampliación de facultades de Producto sin eliminar las responsabilidades originales de PO-01 ni modificar las aprobaciones históricas.

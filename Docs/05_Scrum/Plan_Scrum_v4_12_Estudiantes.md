@@ -8,12 +8,12 @@
 
 ## 1. Organización y responsabilidad colectiva
 
-**PO-01** tiene responsabilidad final sobre priorización, decisiones de producto y aceptación; **PO-02** realiza análisis, criterios y soporte de validación, sin constituirse en un segundo decisor formal. **SM-01** facilita Scrum y gestiona impedimentos; los desarrolladores D01-D09 forman un solo equipo multidisciplinario, no cuatro departamentos separados.
+**PO-01** conserva sus facultades de priorización, decisión y aceptación; **PO-02** realiza análisis, criterios y validación, y ejerce de manera autónoma y no exclusiva las facultades de Producto autorizadas el 13/12/2026. En discrepancias sin consenso, PO-01 conserva la responsabilidad final. **SM-01** facilita Scrum y gestiona impedimentos; los desarrolladores D01-D09 forman un solo equipo multidisciplinario, no cuatro departamentos separados.
 
 | Persona | Especialidad | Responsabilidad principal | Colaboración |
 | --- | --- | --- | --- |
 | PO-01 | Producto | Objetivos, backlog, alcance, aprobación | Revisión de incrementos |
-| PO-02 | Producto | Análisis, criterios BDD, validación UX | Escenarios de prueba |
+| PO-02 | Producto | Análisis, criterios BDD, validación UX y facultades de Producto autorizadas | Escenarios de prueba |
 | SM-01 | Scrum | Planificación, Daily, Review, Retro y bloqueos | Seguimiento de dependencias |
 | D01 | Diseño | Prototipos y responsive | Pruebas de accesibilidad |
 | D02 | Frontend | Autenticación y resultados Vue | Integración API |
@@ -34,7 +34,7 @@
 | Reserva para revisión, pruebas, integración y eventos | 36 h | 144 h |
 | Esfuerzo PO/SM propuesto, no sumado a desarrollo | 6 h | 24 h |
 
-**Riesgo de factibilidad:** Esta capacidad es una hipótesis. Si el equipo dispone de menos de 12 h brutas por persona, PO-01 deberá reducir alcance y prioridad Debería antes de comprometer las historias. No declarar viable por mera distribución nominal.
+**Riesgo de factibilidad:** Esta capacidad es una hipótesis. Si el equipo dispone de menos de 12 h brutas por persona, PO-01 o PO-02, conforme al acuerdo vigente, deberá reducir alcance y prioridad Debería antes de comprometer las historias. No declarar viable por mera distribución nominal.
 
 ## 3. Objetivo, historias y criterio de cierre de cada sprint
 
@@ -51,7 +51,7 @@
 | Planning | Lunes | 45 min | Sprint Goal, historias y capacidad |
 | Daily | Cada día | 10 min | Bloqueos visibles |
 | Refinamiento | Miércoles | 20 min | Próximas HU preparadas |
-| Review | Viernes | 30 min | Incremento demo validado por PO-01 |
+| Review | Viernes | 30 min | Incremento demo validado por PO-01 o PO-02 conforme al acuerdo vigente |
 | Retrospectiva | Viernes | 25 min | Una acción de mejora medible |
 ## 5. Definition of Ready / Definition of Done
 
@@ -75,3 +75,9 @@
 Tablero: Pendiente / Preparada / En progreso / Bloqueada / En revisión / Done. Cada tarea muestra predecesoras por ID y evidencia concreta; las funciones de producto se registran como G1-01 etc. Las historias opcionales HU-15..HU-18 no se comprometen si los tests P0 requieren la reserva.
 
 **Documento de ejecución obligatorio:** 04_Historias_y_Tareas/01_PLAN_VIGENTE_v4_Tareas_Detalladas_y_Dependencias.docx.
+
+## Acuerdo de Producto del 13/12/2026
+
+Desde la autorización de PO-01 del 13/12/2026 (issue #133) hasta el cierre formal y la entrega definitiva de SubastaWeb, PO-02 puede tomar decisiones de Producto, priorizar el backlog, definir el alcance, validar y aceptar entregables de forma autónoma y no exclusiva. Ambos PO conservan estas facultades y pueden actuar sin autorización adicional. Si no hay consenso, PO-01 mantiene la responsabilidad final. El acuerdo no altera aprobaciones, asignaciones ni validaciones previas a la línea base. Se mantienen los requisitos, criterios de aceptación, pruebas, dependencias y condiciones P0.
+
+[Consultar acta](../10_Actas/Acta_Ampliacion_Responsabilidades_Producto.md).
