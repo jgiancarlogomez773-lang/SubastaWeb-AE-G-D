@@ -1,5 +1,7 @@
 package com.subastaweb.api;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -64,7 +66,7 @@ class BidSessionIntegrationTest {
     }
 
     private MockHttpSession login(String email, String password) throws Exception {
-        var result = mvc.perform(post("/api/v1/auth/login")
+        var result = mvc.perform(post("/api/v1/auth/login").with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"email":"%s","password":"%s"}
@@ -113,7 +115,7 @@ class BidSessionIntegrationTest {
     }
 
     private ResultActions bid(MockHttpSession session, Long auctionId, String body) throws Exception {
-        var request = post("/api/v1/auctions/" + auctionId + "/bids")
+        var request = post("/api/v1/auctions/" + auctionId + "/bids").with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body);
         if (session != null) {

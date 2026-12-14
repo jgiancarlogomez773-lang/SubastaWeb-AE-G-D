@@ -1,5 +1,7 @@
 package com.subastaweb.api;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+
 import com.subastaweb.domain.AuctionStatusEvent;
 import com.subastaweb.domain.AuctionEventType;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -42,7 +44,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AuctionIntegrationTest extends IntegrationTestBase {
 
         private static final String PASSWORD = "ClaveSegura123";
-        private static final byte[] PNG_HEADER = { (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4 };
+        private static final byte[] PNG_HEADER = imageBytes("png", 1);
+
+        private static byte[] imageBytes(String format, int size) {
+                try {
+                        var out = new java.io.ByteArrayOutputStream();
+                        var image = new java.awt.image.BufferedImage(size, size, java.awt.image.BufferedImage.TYPE_INT_RGB);
+                        javax.imageio.ImageIO.write(image, format, out);
+                        return out.toByteArray();
+                } catch (java.io.IOException e) {
+                        throw new java.io.UncheckedIOException(e);
+                }
+        }
         @Autowired
         private AuctionService auctionService;
         @Autowired
@@ -50,6 +63,68 @@ class AuctionIntegrationTest extends IntegrationTestBase {
 
         @SpyBean
         private AuctionStatusEventRepository statusEvents;
+
+        @Test
+        void truncatedImageNeverPersists() throws Exception {
+                var fake = new MockMultipartFile("image", "a.png", "image/png", java.util.Arrays.copyOf(PNG_HEADER, 12));
+                postAuction(userSession(), fake, "50000", firstCategoryId())
+                        .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("INVALID_IMAGE"));
+                assertNothingPersisted();
+        }
+
+        private ResultActions replaceImage(String url, MockHttpSession actor, int version, byte[] bytes) throws Exception {
+                var data = new MockMultipartFile("data", "", "application/json",
+                        json.writeValueAsBytes(java.util.Map.of("contentVersion", version)));
+                return mvc.perform(multipart(org.springframework.http.HttpMethod.PATCH, url)
+                        .file(data).file(new MockMultipartFile("image", "a.jpg", "image/jpeg", bytes))
+                        .session(actor).with(csrf()));
+        }
+
+        @Test
+        void replacementRequiresOwnerAndNewContentAndSurvivesRollback() throws Exception {
+                var seller = userSession();
+                postAuction(seller, png(), "50000", firstCategoryId()).andExpect(status().isCreated());
+                var auction = auctions.findAll().get(0);
+                Long id = auction.getId();
+                String url = "/api/v1/auctions/" + id;
+                var admin = createUser("review@example.test", PASSWORD, Role.ADMIN);
+                createUser("other@example.test", PASSWORD, Role.USER);
+                byte[] next = imageBytes("jpg", 3);
+                replaceImage(url, seller, 1, next).andExpect(status().isConflict());
+                auctionService.reviewAuction(id, admin.getId(), ModerationDecision.RECHAZAR,
+                        "Debe mejorar la fotografía.", 1, 1);
+                replaceImage(url, login("other@example.test", PASSWORD), 1, next).andExpect(status().isForbidden());
+                replaceImage(url, seller, 1, new byte[0]).andExpect(status().isUnprocessableEntity());
+                replaceImage(url, seller, 1, PNG_HEADER).andExpect(jsonPath("$.contentVersion").value(1))
+                        .andExpect(jsonPath("$.canResubmit").value(false));
+                mvc.perform(post(url + "/resubmit").session(seller).with(csrf()).param("contentVersion","1"))
+                        .andExpect(status().isConflict());
+                var tx = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+                tx.executeWithoutResult(status -> {
+                        auctionService.patchRejected(auction.getSeller().getId(), id,
+                                new com.subastaweb.application.UpdateAuctionCommand(null,null,null,null,null,1,next));
+                        auctionImages.flush();
+                        status.setRollbackOnly();
+                });
+                assertThat(uploadsCount()).isEqualTo(1);
+                mvc.perform(get(url + "/image").session(seller)).andExpect(
+                        org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().bytes(PNG_HEADER));
+                replaceImage(url, seller, 1, next).andExpect(status().isOk()).andExpect(jsonPath("$.contentVersion").value(2));
+                mvc.perform(get("/api/v1/auctions/mine").session(seller))
+                        .andExpect(jsonPath("$[0].canResubmit").value(true));
+                replaceImage(url, seller, 1, PNG_HEADER).andExpect(status().isConflict());
+                assertThat(uploadsCount()).isEqualTo(1);
+                assertThat(auctionImages.count()).isEqualTo(1);
+                mvc.perform(get(url + "/image").session(seller)).andExpect(
+                        org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().bytes(next));
+                mvc.perform(get(url + "/image")).andExpect(status().isNotFound());
+                mvc.perform(post(url + "/resubmit").session(seller).with(csrf()).param("contentVersion","2"))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.reviewRound").value(2))
+                        .andExpect(jsonPath("$.canResubmit").value(false));
+        }
+
+        @Autowired
+        private org.springframework.transaction.PlatformTransactionManager transactionManager;
 
         private MockHttpSession userSession() throws Exception {
                 createUser("user@example.test", PASSWORD, Role.USER);
@@ -84,7 +159,7 @@ class AuctionIntegrationTest extends IntegrationTestBase {
                         request.session(session);
                 }
 
-                return mvc.perform(request);
+                return mvc.perform(request.with(csrf()));
         }
 
         private Long firstCategoryId() {
@@ -406,7 +481,7 @@ class AuctionIntegrationTest extends IntegrationTestBase {
                 createUser("admin@example.test", PASSWORD, Role.ADMIN);
                 MockHttpSession adminSession = login("admin@example.test", PASSWORD);
 
-                mvc.perform(post("/api/v1/admin/auctions/" + auction.getId() + "/review")
+                mvc.perform(post("/api/v1/admin/auctions/" + auction.getId() + "/review").with(csrf())
                                 .session(Objects.requireNonNull(adminSession))
                                 .contentType(Objects.requireNonNull(MediaType.APPLICATION_JSON))
                                 .content("""
@@ -503,7 +578,7 @@ class AuctionIntegrationTest extends IntegrationTestBase {
                 createUser("admin@example.test", PASSWORD, Role.ADMIN);
                 MockHttpSession adminSession = login("admin@example.test", PASSWORD);
 
-                mvc.perform(post("/api/v1/admin/auctions/" + auction.getId() + "/review")
+                mvc.perform(post("/api/v1/admin/auctions/" + auction.getId() + "/review").with(csrf())
                                 .session(Objects.requireNonNull(adminSession))
                                 .contentType(Objects.requireNonNull(MediaType.APPLICATION_JSON))
                                 .content("""
@@ -557,7 +632,7 @@ class AuctionIntegrationTest extends IntegrationTestBase {
                 String url = "/api/v1/admin/auctions/" + auction.getId() + "/review";
 
                 // Primera decisión: debe aprobarse correctamente.
-                mvc.perform(post(url)
+                mvc.perform(post(url).with(csrf())
                                 .session(Objects.requireNonNull(adminSession))
                                 .contentType(Objects.requireNonNull(MediaType.APPLICATION_JSON))
                                 .content("""
@@ -575,7 +650,7 @@ class AuctionIntegrationTest extends IntegrationTestBase {
                 assertThat(reviewsBefore).isEqualTo(1);
 
                 // Segunda decisión: debe devolver HTTP 409.
-                mvc.perform(post(url)
+                mvc.perform(post(url).with(csrf())
                                 .session(Objects.requireNonNull(adminSession))
                                 .contentType(Objects.requireNonNull(MediaType.APPLICATION_JSON))
                                 .content("""
@@ -713,7 +788,7 @@ class AuctionIntegrationTest extends IntegrationTestBase {
 
                 long eventsBefore = statusEvents.count();
 
-                mvc.perform(post("/api/v1/admin/auctions/" + auction.getId() + "/review")
+                mvc.perform(post("/api/v1/admin/auctions/" + auction.getId() + "/review").with(csrf())
                                 .session(Objects.requireNonNull(adminSession))
                                 .contentType(Objects.requireNonNull(MediaType.APPLICATION_JSON))
                                 .content("""
@@ -753,7 +828,7 @@ class AuctionIntegrationTest extends IntegrationTestBase {
 
                 long eventsBefore = statusEvents.count();
 
-                mvc.perform(post("/api/v1/admin/auctions/" + auction.getId() + "/review")
+                mvc.perform(post("/api/v1/admin/auctions/" + auction.getId() + "/review").with(csrf())
                                 .session(Objects.requireNonNull(adminSession))
                                 .contentType(Objects.requireNonNull(MediaType.APPLICATION_JSON))
                                 .content("""
@@ -849,7 +924,7 @@ class AuctionIntegrationTest extends IntegrationTestBase {
                         body.put("reviewRound", 1);
                         body.put("contentVersion", 1);
 
-                        mvc.perform(post(url)
+                        mvc.perform(post(url).with(csrf())
                                         .session(Objects.requireNonNull(adminSession))
                                         .contentType(Objects.requireNonNull(MediaType.APPLICATION_JSON))
                                         .content(Objects.requireNonNull(json.writeValueAsString(body))))
@@ -920,18 +995,18 @@ class AuctionIntegrationTest extends IntegrationTestBase {
                 mvc.perform(get(url + "/image").session(adminSession)).andExpect(status().isOk());
                 auctionService.reviewAuction(id, admin.getId(), ModerationDecision.RECHAZAR,
                         "Debe mejorar la descripcion.", 1, 1);
-                mvc.perform(post(url + "/resubmit").session(seller).param("contentVersion", "1"))
+                mvc.perform(post(url + "/resubmit").with(csrf()).session(seller).param("contentVersion", "1"))
                         .andExpect(status().isConflict());
                 assertThat(statusEvents.findByAuctionIdOrderByOccurredAtAscIdAsc(id))
                         .extracting(AuctionStatusEvent::getEventType)
                         .containsExactly(AuctionEventType.ENVIADA, AuctionEventType.RECHAZADA);
-                mvc.perform(patch(url).session(seller).contentType(MediaType.APPLICATION_JSON)
+                mvc.perform(patch(url).with(csrf()).session(seller).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"description\":\"Reloj revisado con correa nueva y funcionamiento comprobado.\"}"))
                         .andExpect(status().isOk());
-                mvc.perform(post(url + "/resubmit").session(seller).param("contentVersion", "2"))
+                mvc.perform(post(url + "/resubmit").with(csrf()).session(seller).param("contentVersion", "2"))
                         .andExpect(status().isOk()).andExpect(jsonPath("$.reviewRound").value(2))
                         .andExpect(jsonPath("$.contentVersion").value(2));
-                mvc.perform(post(url + "/resubmit").session(seller).param("contentVersion", "2"))
+                mvc.perform(post(url + "/resubmit").with(csrf()).session(seller).param("contentVersion", "2"))
                         .andExpect(status().isConflict());
                 auctionService.reviewAuction(id, admin.getId(), ModerationDecision.APROBAR, null, 2, 2);
                 mvc.perform(get(url + "/image")).andExpect(status().isOk());

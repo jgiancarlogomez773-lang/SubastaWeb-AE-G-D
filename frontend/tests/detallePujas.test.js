@@ -6,7 +6,7 @@ import vue from '@vitejs/plugin-vue'
 import { createRenderer, nextTick } from 'vue'
 import { routeLocationKey, routerKey } from 'vue-router'
 
-// Compilar los dos componentes y sus servicios en memoria, sin servidor ni mocks de la demo.
+// Compilar los componentes y sus servicios en memoria, sin servidor ni mocks de la demo.
 const entrada = 'virtual:detalle-s3'
 const [bundle] = await build({
   configFile: false, envFile: false, logLevel: 'error',
@@ -21,6 +21,8 @@ const [bundle] = await build({
       if (id === entrada) return `
         export { default as Detalle } from '/src/views/DetalleSubastaView.vue'
         export { sesion } from '/src/stores/sesion.js'
+        export { default as MisSubastas } from '/src/views/MisSubastasView.vue'
+        export { imagenDeRevision } from '/src/services/subastas.js'
       `
     },
   }],
@@ -28,7 +30,7 @@ const [bundle] = await build({
     rolldownOptions: { input: entrada } },
 })
 const codigo = bundle.output.find(item => item.type === 'chunk').code
-const { Detalle, sesion } = await import('data:text/javascript;base64,' + Buffer.from(codigo).toString('base64'))
+const { Detalle, sesion, MisSubastas, imagenDeRevision } = await import('data:text/javascript;base64,' + Buffer.from(codigo).toString('base64'))
 
 // Árbol mínimo para el renderizador de Vue. v-model usa el evento input real.
 function nodo(tag, texto = '') {
@@ -39,7 +41,13 @@ function quitar(el) {
   el.padre = null
 }
 const renderer = createRenderer({
-  createElement: tag => nodo(tag),
+  createElement(tag) {
+    const el = nodo(tag)
+    if (tag === 'select') Object.defineProperty(el, 'options', {
+      get: () => el.hijos.filter(h => h.tag === 'option'),
+    })
+    return el
+  },
   createText: texto => nodo('#texto', texto),
   createComment: () => nodo('#comentario'),
   setText(el, texto) { el.texto = texto },
@@ -82,6 +90,11 @@ async function montar(t, usuario = comprador, propias = () => []) {
   }
   canal.close = canal.postMessage = () => {}
   t.mock.method(globalThis, 'fetch', async (url, opciones) => {
+    if (url === '/api/v1/auth/csrf') {
+      assert.equal(opciones.method, 'GET')
+      return Response.json({ token: 'prueba' })
+    }
+    if (opciones.method !== 'GET') assert.equal(opciones.headers['X-CSRF-TOKEN'], 'prueba')
     if (url === '/api/v1/auctions/mine') {
       api.consultas.push(opciones)
       return Response.json(await api.propias())
@@ -279,3 +292,68 @@ test('F-05 bloquea importes inválidos también al enviar con teclado y explica 
   await ui.escribir('60.000')
   assert.equal(ui.boton().props.disabled, false)
 })
+
+test('FL04 imagenDeRevision distingue versiones y conserva parámetros de la URL', () => {
+  const imageUrl = '/api/v1/auctions/17/image'
+  assert.equal(imagenDeRevision({ imageUrl, contentVersion: 2 }), imageUrl + '?v=2')
+  assert.equal(imagenDeRevision({ imageUrl: imageUrl + '?size=sm', contentVersion: 3 }), imageUrl + '?size=sm&v=3')
+})
+
+test('FL04 imagenDeRevision conserva URL sin versión e imagen ausente', () => {
+  const imageUrl = '/api/v1/auctions/17/image'
+  assert.equal(imagenDeRevision({ imageUrl }), imageUrl)
+  assert.equal(imagenDeRevision({ imageUrl, contentVersion: null }), imageUrl)
+  assert.equal(imagenDeRevision({ imageUrl: null, contentVersion: 2 }), null)
+  assert.equal(imagenDeRevision({ contentVersion: 2 }), undefined)
+})
+
+test('FL04 imagenDeRevision conserva imágenes mock y externas', () => {
+  for (const imageUrl of ['data:image/png;base64,AA==', 'blob:demo', '/mock/mesa.png', 'https://example.test/a.jpg']) {
+    assert.equal(imagenDeRevision({ imageUrl, contentVersion: 4 }), imageUrl)
+  }
+})
+
+for (const canResubmit of [true, false, undefined]) {
+  test('FL04 recupera una solicitud sin editar tras recarga con canResubmit=' + canResubmit, async t => {
+    const item = {
+      id: 17, title: 'Mesa de madera', description: 'Mesa para cuatro personas en buen estado.',
+      categoryId: 1, startingPrice: 60000, durationHours: 24, imageUrl: '/api/v1/auctions/17/image',
+      status: 'RECHAZADA', contentVersion: 3, reviewRound: 1, canResubmit,
+      createdAt: '2026-12-13T12:00:00Z', rejectionReason: 'Actualizar la imagen.',
+    }
+    const escrituras = []
+    t.mock.method(globalThis, 'fetch', async (url, opciones) => {
+      if (opciones.method === 'GET') {
+        if (url === '/api/v1/auctions/mine') return Response.json([item])
+        if (url === '/api/v1/categories') return Response.json([{ id: 1, name: 'Hogar' }])
+        if (url === '/api/v1/auth/csrf') return Response.json({ token: 'prueba' })
+        throw Error(url)
+      }
+      escrituras.push([opciones.method, url, opciones.headers['X-CSRF-TOKEN']])
+      return Response.json({ ...item, reviewRound: 2, canResubmit: false, status: 'PENDIENTE_REVISION' })
+    })
+    const root = nodo('root')
+    const app = renderer.createApp(MisSubastas)
+    app.provide(routerKey, {})
+    const anterior = globalThis.document
+    globalThis.document = new EventTarget()
+    t.after(() => { app.unmount(); globalThis.document = anterior })
+    app.mount(root)
+    await esperar()
+    const buscar = tag => recorrer(root).find(el => el.tag === tag)
+    const texto = () => recorrer(root).map(el => el.texto).join(' ')
+    assert.equal(buscar('img').props.src, item.imageUrl + '?v=3')
+    const abrir = canResubmit ? 'Revisar cambios guardados y reenviar' : 'Editar y reenviar'
+    recorrer(root).find(el => el.tag === 'button' && el.texto.includes(abrir)).props.onClick()
+    await nextTick()
+    buscar('form').props.onSubmit(new Event('submit'))
+    await esperar()
+    if (canResubmit) {
+      assert.deepEqual(escrituras, [['POST', '/api/v1/auctions/17/resubmit?contentVersion=3', 'prueba']])
+      assert.match(texto(), /Ronda 2/)
+    } else {
+      assert.deepEqual(escrituras, [])
+      assert.match(texto(), /Haz al menos un cambio/)
+    }
+  })
+}

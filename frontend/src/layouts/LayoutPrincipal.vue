@@ -6,6 +6,7 @@ import { sesion, salir } from '../stores/sesion'
 const router = useRouter()
 const temaOscuro = ref(false)
 const menuAbierto = ref(false)
+const errorSalida = ref('')
 
 onMounted(() => {
   const guardado = localStorage.getItem('subastaweb_tema')
@@ -42,7 +43,13 @@ const enlaces = computed(() => {
 
 async function cerrar() {
   menuAbierto.value = false
-  await salir()
+  errorSalida.value = ''
+  try {
+    await salir()
+  } catch {
+    errorSalida.value = 'No se pudo confirmar el cierre de sesión. Comprueba la conexión e inténtalo de nuevo.'
+    return
+  }
   router.push({ name: 'login' })
 }
 </script>
@@ -136,6 +143,7 @@ async function cerrar() {
 
     <main class="contenido-principal">
       <div class="contenedor-interior">
+        <p v-if="errorSalida" role="alert">{{ errorSalida }}</p>
         <slot />
       </div>
     </main>

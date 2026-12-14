@@ -203,7 +203,7 @@ public class AuctionService {
                         List.of(new FieldIssue("categoryId", "La categoria no existe o no esta disponible."))));
 
         String storedName = storage.store(cmd.image(), imageType.extension());
-        deleteImageUnlessCommitted(storedName);
+        cleanUpImage(storedName, null);
 
         Auction auction = auctions.save(new Auction(
                 seller, category, title, description,
@@ -293,7 +293,7 @@ public class AuctionService {
         if (image.length > AuctionRules.MAX_IMAGE_BYTES) {
             throw invalidImage("La imagen supera el maximo de 3 MB.");
         }
-        return ImageType.detect(image)
+        return ImageType.validated(image)
                 .orElseThrow(() -> invalidImage("La imagen debe ser JPG, PNG o WebP."));
     }
 
@@ -302,14 +302,16 @@ public class AuctionService {
                 List.of(new FieldIssue("image", message)));
     }
 
-    private void deleteImageUnlessCommitted(String storedName) {
+    private void cleanUpImage(String storedName, String previousName) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
-                if (status != STATUS_COMMITTED) {
+                if (status == STATUS_COMMITTED && previousName != null) {
+                    storage.delete(previousName);
+                } else if (status == STATUS_ROLLED_BACK) {
                     storage.delete(storedName);
                 }
             }
@@ -332,6 +334,9 @@ public class AuctionService {
                     "Solo se pueden editar subastas en estado RECHAZADA.");
         }
 
+        if (cmd.contentVersion() != null && cmd.contentVersion() != auction.getContentVersion()) {
+            throw new DomainException(ErrorCode.AUCTION_CONFLICT, "La solicitud cambió. Actualiza antes de editar.");
+        }
         String nextTitle = cmd.title() != null ? cmd.title().trim() : auction.getTitle();
         String nextDescription = cmd.description() != null ? cmd.description().trim() : auction.getDescription();
         Long nextCategoryId = cmd.categoryId() != null ? cmd.categoryId() : auction.getCategory().getId();
@@ -351,6 +356,18 @@ public class AuctionService {
                 || nextStartingPrice != auction.getStartingPrice()
                 || nextDurationHours != auction.getDurationHours();
 
+        if (cmd.image() != null) {
+            ImageType type = validateImage(cmd.image());
+            AuctionImage current = auctionImages.findFirstByAuction_IdOrderByPositionAsc(auctionId)
+                    .orElseThrow(() -> invalidImage("No se encontró la imagen original."));
+            String previous = current.getStorageKey();
+            if (!java.util.Arrays.equals(storage.read(previous), cmd.image())) {
+                String replacement = storage.store(cmd.image(), type.extension());
+                cleanUpImage(replacement, previous);
+                current.replace(replacement, type.mimeType(), cmd.image().length);
+                changed = true;
+            }
+        }
         if (changed) {
             auction.applyRejectedEdit(nextTitle, nextDescription, nextCategory, nextStartingPrice, nextDurationHours);
         }
