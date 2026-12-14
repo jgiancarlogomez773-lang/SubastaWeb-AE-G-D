@@ -37,10 +37,14 @@ function formatearFechaHora(iso) {
 }
 
 async function obtenerResultadoMock(idSubasta) {
-  const [detalle, historial] = await Promise.all([
+  const [detalle, respuestaHistorial] = await Promise.all([
     obtenerDetallePublico(idSubasta),
-    obtenerHistorialOfertas(idSubasta).catch(() => []),
+    obtenerHistorialOfertas(idSubasta).catch(() => ({ history: [] })),
   ])
+
+  const historial = Array.isArray(respuestaHistorial)
+    ? respuestaHistorial
+    : (respuestaHistorial?.history || [])
 
   const estaFinalizada =
     detalle.status === 'FINALIZADA' ||
@@ -50,7 +54,10 @@ async function obtenerResultadoMock(idSubasta) {
     return { activa: true, titulo: detalle.title }
   }
 
-  const totalPujas = Math.max(historial.length, Number(detalle.bidsCount || 0))
+  const totalPujas = Math.max(
+    historial.length,
+    Number(respuestaHistorial?.bidsCount ?? detalle.bidsCount ?? 0)
+  )
   const ofertaLider = historial[0]
   const tieneGanadorMock = Boolean(ofertaLider) || totalPujas > 0
 
