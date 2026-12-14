@@ -88,8 +88,7 @@ onBeforeUnmount(() => {
       <div>
         <h1>Mis ofertas</h1>
         <p class="subtitulo">
-          Historial personal de pujas realizadas con tu cuenta
-          <strong v-if="sesion.usuario?.name">({{ sesion.usuario.name }})</strong>, ordenadas de la más reciente a la más antigua.
+          Historial personal de pujas realizadas con tu cuenta<strong v-if="sesion.usuario?.name"> ({{ sesion.usuario.name }})</strong>, ordenadas de la más reciente a la más antigua.
         </p>
       </div>
 
