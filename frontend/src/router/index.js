@@ -54,6 +54,12 @@ const rutas = [
     component: () => import('../views/BandejaAdminView.vue'),
     meta: { requiereSesion: true, rol: 'ADMIN' },
   },
+  {
+    path: '/admin/usuarios',
+    name: 'admin-usuarios',
+    component: () => import('../views/UsuariosAdminView.vue'),
+    meta: { requiereSesion: true, rol: 'ADMIN' },
+  },
   { path: '/403', name: 'prohibido', component: () => import('../views/ProhibidoView.vue') },
   { path: '/:pathMatch(.*)*', name: 'no-encontrada', component: () => import('../views/NoEncontradaView.vue') },
 ]
