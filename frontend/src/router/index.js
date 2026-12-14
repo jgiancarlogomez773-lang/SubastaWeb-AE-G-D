@@ -38,8 +38,7 @@ const rutas = [
   {
     path: '/mis-ofertas',
     name: 'mis-ofertas',
-    component: PantallaPendiente,
-    props: { titulo: 'Mis ofertas', tarea: 'Sprint 3' },
+    component: () => import('../views/MisOfertasView.vue'),
     meta: { requiereSesion: true },
   },
   {
