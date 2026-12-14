@@ -363,7 +363,6 @@ async function aprobarAdminMock(id) {
   actual.startsAt = ahora.toISOString()
   actual.endsAt = fin.toISOString()
 
-  // Al aprobar, pasa al catálogo público como ACTIVA
   CATALOGO_PUBLICO_MOCK.unshift({
     ...actual,
     currentPrice: actual.startingPrice,
@@ -418,7 +417,7 @@ async function rechazarAdminMock(id, reason) {
   return { ...actual }
 }
 
-async function catalogoPublicoMock({ page = 1, size = 6, categoryId = '', status = '' } = {}) {
+async function catalogoPublicoMock({ page = 1, size = 6, categoryId = '', status = '', q = '' } = {}) {
   await pausa(250)
   // Regla DoD: Visitante ve solo ACTIVA o FINALIZADA, nunca pendientes ni rechazadas
   let visibles = CATALOGO_PUBLICO_MOCK.filter(
@@ -430,6 +429,16 @@ async function catalogoPublicoMock({ page = 1, size = 6, categoryId = '', status
   }
   if (status === 'ACTIVA' || status === 'FINALIZADA') {
     visibles = visibles.filter((s) => s.status === status)
+  }
+
+  const texto = (q || '').trim().toLowerCase()
+  if (texto) {
+    visibles = visibles.filter((s) => {
+      const titulo = (s.title || '').toLowerCase()
+      const desc = (s.description || '').toLowerCase()
+      const cat = (s.categoryName || '').toLowerCase()
+      return titulo.includes(texto) || desc.includes(texto) || cat.includes(texto)
+    })
   }
 
   const totalItems = visibles.length
@@ -447,16 +456,10 @@ async function catalogoPublicoMock({ page = 1, size = 6, categoryId = '', status
   }
 }
 
-// GET /categories (público) -> [{ id, name }]
 const categoriasReal = () => pedir('GET', '/categories')
-
-// POST /auctions -> 201 { id, title, ..., status: 'PENDIENTE_REVISION' }
 const enviarReal = (datos) => pedir('POST', '/auctions', construirFormulario(datos))
-
-// GET /auctions/mine -> 200 [...] (requiere sesión USER)
 const misSolicitudesReal = () => pedir('GET', '/auctions/mine')
 
-// PATCH /auctions/{id} + POST /auctions/{id}/resubmit (HU-06)
 async function editarYReenviarReal(id, datos) {
   const payload = {
     title: datos.title.trim(),
@@ -469,10 +472,8 @@ async function editarYReenviarReal(id, datos) {
   return pedir('POST', `/auctions/${id}/resubmit?contentVersion=${encodeURIComponent(editada.contentVersion)}`)
 }
 
-// GET /admin/auctions/pending -> 200 [...] (requiere sesión ADMIN)
 const pendientesAdminReal = () => pedir('GET', '/admin/auctions/pending')
 
-// POST /admin/auctions/{id}/review (HU-08)
 const aprobarAdminReal = (id, contentVersion, reviewRound) =>
   pedir('POST', `/admin/auctions/${id}/review`, {
     decision: 'APROBAR',
@@ -489,24 +490,45 @@ const rechazarAdminReal = (id, reason, contentVersion, reviewRound) =>
     contentVersion,
   })
 
-// GET /auctions?page=&size=&categoryId=&status= -> 200 (público, HU-09)
-async function catalogoPublicoReal({ page = 1, size = 6, categoryId = '', status = '' } = {}) {
+async function catalogoPublicoReal({ page = 1, size = 6, categoryId = '', status = '', q = '' } = {}) {
   const params = new URLSearchParams()
   params.set('page', String(Math.max(0, Number(page) - 1)))
   params.set('size', String(size))
   if (categoryId) params.set('categoryId', String(categoryId))
   if (status === 'ACTIVA' || status === 'FINALIZADA') params.set('status', status)
+  const texto = (q || '').trim()
+  if (texto) params.set('q', texto)
 
   const resp = await pedir('GET', `/auctions?${params.toString()}`)
   const crudos = Array.isArray(resp) ? resp : resp?.items || resp?.content || []
   // Filtro defensivo en frontend para garantizar el DoD: nunca mostrar PENDIENTE_REVISION ni RECHAZADA
-  const items = crudos.filter((s) => s.status === 'ACTIVA' || s.status === 'FINALIZADA')
+  let visibles = crudos.filter((s) => s.status === 'ACTIVA' || s.status === 'FINALIZADA')
+
+  if (categoryId) {
+    visibles = visibles.filter((s) => Number(s.categoryId ?? s.category?.id) === Number(categoryId))
+  }
+  if (status === 'ACTIVA' || status === 'FINALIZADA') {
+    visibles = visibles.filter((s) => s.status === status)
+  }
+  if (texto) {
+    const qLower = texto.toLowerCase()
+    visibles = visibles.filter((s) =>
+      `${s.title || ''} ${s.description || ''} ${s.categoryName || s.category?.name || ''}`
+        .toLowerCase()
+        .includes(qLower)
+    )
+  }
+
+  const totalItems = Number(resp?.totalItems ?? resp?.totalElements ?? visibles.length)
+  const totalPages = Math.max(1, Number(resp?.totalPages || Math.ceil(totalItems / size) || 1))
+  const items = visibles.length > size ? visibles.slice(0, size) : visibles
+
   return {
     items,
     page: Number(resp?.page ?? (Number(page) - 1)) + 1,
     size: Number(resp?.size || size),
-    totalItems: Number(resp?.totalItems ?? resp?.totalElements ?? items.length),
-    totalPages: Math.max(1, Number(resp?.totalPages || Math.ceil(items.length / size) || 1)),
+    totalItems,
+    totalPages,
   }
 }
 
@@ -537,7 +559,6 @@ async function detallePublicoMock(id) {
   return sanitizarDetallePublico(sincronizarConPujasMock(encontrada))
 }
 
-// GET /auctions/{id} -> 200 (público, solo ACTIVA o FINALIZADA)
 async function detallePublicoReal(id) {
   const resp = await pedir('GET', `/auctions/${encodeURIComponent(id)}`)
   return sanitizarDetallePublico(resp)

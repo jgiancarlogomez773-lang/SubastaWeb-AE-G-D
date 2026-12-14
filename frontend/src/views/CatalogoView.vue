@@ -11,6 +11,7 @@ const subastas = ref([])
 const categorias = ref([])
 const categoriaSeleccionada = ref('')
 const estadoSeleccionado = ref('')
+const busqueda = ref('')
 const pagina = ref(1)
 const totalPaginas = ref(1)
 const totalItems = ref(0)
@@ -28,6 +29,7 @@ const moneda = new Intl.NumberFormat('es-CO', {
 const ahora = ref(performance.now())
 let detener
 let tick
+let timerBusqueda
 
 function finalizada(item) {
   return restante(item, ahora.value) === 0
@@ -49,16 +51,24 @@ function refrescarTarjetas(id) {
     if (id != null && Number(item.id) !== id) continue
     if (item.sincronizando || (item.status === 'FINALIZADA' && item.referencia != null)) continue
     item.sincronizando = true
-    obtenerDetallePublico(item.id).then(detalle => {
-      const datos = sincronizarReloj(usarMock
-        ? { ...detalle, serverTime: new Date().toISOString() }
-        : detalle)
-      if (item.imageUrl === null) datos.imageUrl = null
-      Object.assign(item, datos, { desactualizada: false })
-    }).catch(e => {
-      if (e.status === 404 || e.status === 403) subastas.value = subastas.value.filter(s => s !== item)
-      else item.desactualizada = true
-    }).finally(() => { item.sincronizando = false })
+    obtenerDetallePublico(item.id)
+      .then((detalle) => {
+        const datos = sincronizarReloj(
+          usarMock ? { ...detalle, serverTime: new Date().toISOString() } : detalle
+        )
+        if (item.imageUrl === null) datos.imageUrl = null
+        Object.assign(item, datos, { desactualizada: false })
+      })
+      .catch((e) => {
+        if (e.status === 404 || e.status === 403) {
+          subastas.value = subastas.value.filter((s) => s !== item)
+        } else {
+          item.desactualizada = true
+        }
+      })
+      .finally(() => {
+        item.sincronizando = false
+      })
   }
 }
 
@@ -73,13 +83,14 @@ async function cargarCatalogo(nuevaPagina = pagina.value) {
       size: TAMANO_PAGINA,
       categoryId: categoriaSeleccionada.value,
       status: estadoSeleccionado.value,
+      q: busqueda.value.trim(),
     })
-    subastas.value = res.items.map(item => ({ ...item }))
+    subastas.value = res.items.map((item) => ({ ...item }))
     refrescarTarjetas()
     pagina.value = res.page
     totalPaginas.value = res.totalPages
     totalItems.value = res.totalItems
-  } catch (e) {
+  } catch {
     error.value = 'No pudimos cargar el catálogo. Revisa tu conexión e inténtalo de nuevo.'
   } finally {
     cargando.value = false
@@ -87,12 +98,22 @@ async function cargarCatalogo(nuevaPagina = pagina.value) {
 }
 
 function aplicarFiltros() {
+  window.clearTimeout(timerBusqueda)
   cargarCatalogo(1)
 }
 
+function alEscribirBusqueda() {
+  window.clearTimeout(timerBusqueda)
+  timerBusqueda = window.setTimeout(() => {
+    cargarCatalogo(1)
+  }, 250)
+}
+
 function limpiarFiltros() {
+  window.clearTimeout(timerBusqueda)
   categoriaSeleccionada.value = ''
   estadoSeleccionado.value = ''
+  busqueda.value = ''
   cargarCatalogo(1)
 }
 
@@ -101,7 +122,9 @@ function irADetalle(id) {
 }
 
 onMounted(async () => {
-  tick = window.setInterval(() => { ahora.value = performance.now() }, 1000)
+  tick = window.setInterval(() => {
+    ahora.value = performance.now()
+  }, 1000)
   detener = sincronizarPujas(refrescarTarjetas, 30000)
   const [cats] = await Promise.all([
     obtenerCategorias().catch(() => []),
@@ -113,6 +136,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   detener?.()
   window.clearInterval(tick)
+  window.clearTimeout(timerBusqueda)
 })
 </script>
 
@@ -125,7 +149,7 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <div v-if="usarMock" class="barra-filtros" role="region" aria-label="Filtros del catálogo">
+    <div class="barra-filtros" role="region" aria-label="Filtros del catálogo">
       <div class="chips-estado">
         <button
           type="button"
@@ -153,12 +177,26 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <div class="filtro-categoria">
-        <label for="filtro-cat" class="sr-only">Categoría</label>
-        <select id="filtro-cat" v-model="categoriaSeleccionada" @change="aplicarFiltros">
-          <option value="">Todas las categorías</option>
-          <option v-for="c in categorias" :key="c.id" :value="c.id">{{ c.name }}</option>
-        </select>
+      <div class="controles-secundarios">
+        <div class="filtro-busqueda">
+          <label for="filtro-buscar" class="sr-only">Buscar subastas</label>
+          <input
+            id="filtro-buscar"
+            v-model="busqueda"
+            type="search"
+            placeholder="Buscar por título o descripción…"
+            @input="alEscribirBusqueda"
+            @keydown.enter.prevent="aplicarFiltros"
+          />
+        </div>
+
+        <div class="filtro-categoria">
+          <label for="filtro-cat" class="sr-only">Categoría</label>
+          <select id="filtro-cat" v-model="categoriaSeleccionada" @change="aplicarFiltros">
+            <option value="">Todas las categorías</option>
+            <option v-for="c in categorias" :key="c.id" :value="c.id">{{ c.name }}</option>
+          </select>
+        </div>
       </div>
     </div>
 
@@ -173,14 +211,14 @@ onBeforeUnmount(() => {
 
     <div v-else-if="!subastas.length" class="estado-caja">
       <h2>No hay subastas disponibles</h2>
-      <p v-if="categoriaSeleccionada || estadoSeleccionado">
+      <p v-if="categoriaSeleccionada || estadoSeleccionado || busqueda.trim()">
         No encontramos artículos con los filtros seleccionados.
       </p>
       <p v-else>
         Aún no hay subastas activas o finalizadas en el catálogo.
       </p>
       <button
-        v-if="categoriaSeleccionada || estadoSeleccionado"
+        v-if="categoriaSeleccionada || estadoSeleccionado || busqueda.trim()"
         type="button"
         class="btn-secundario"
         @click="limpiarFiltros"
@@ -198,7 +236,12 @@ onBeforeUnmount(() => {
           @click="irADetalle(item.id)"
         >
           <div class="imagen-producto">
-            <img v-if="item.imageUrl" @error="item.imageUrl = null" :src="item.imageUrl" :alt="item.title" />
+            <img
+              v-if="item.imageUrl"
+              @error="item.imageUrl = null"
+              :src="item.imageUrl"
+              :alt="item.title"
+            />
             <div v-else class="placeholder-producto" aria-hidden="true">
               <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
                 <rect x="3" y="3" width="18" height="18" rx="3" />
@@ -292,6 +335,13 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
 }
 
+.controles-secundarios {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
 .chip {
   padding: 0.45rem 1rem;
   border: 1px solid var(--borde);
@@ -312,6 +362,17 @@ onBeforeUnmount(() => {
   color: var(--primario-texto);
   border-color: var(--primario);
   font-weight: 600;
+}
+
+.filtro-busqueda input {
+  min-width: 220px;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid var(--borde-campo);
+  border-radius: 10px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  font-size: 0.9rem;
 }
 
 .filtro-categoria select {
@@ -510,15 +571,31 @@ onBeforeUnmount(() => {
   border: 1px solid var(--borde);
   border-radius: 14px;
   color: var(--suave);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
 }
 
-.estado-caja h2 {
-  margin: 0 0 0.35rem;
+.estado-caja h2,
+.estado-caja p {
+  margin: 0;
 }
 
 .error-caja {
   background: var(--error-fondo);
   border-color: var(--error-borde);
   color: var(--error-texto);
+}
+
+@media (max-width: 680px) {
+  .controles-secundarios,
+  .filtro-busqueda,
+  .filtro-busqueda input,
+  .filtro-categoria,
+  .filtro-categoria select {
+    width: 100%;
+    min-width: 0;
+  }
 }
 </style>
