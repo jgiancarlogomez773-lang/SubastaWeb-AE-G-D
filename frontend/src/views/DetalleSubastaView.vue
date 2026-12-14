@@ -108,12 +108,13 @@ async function actualizar(page = 0, bloquear = false) {
   errorHistorial.value = historial.status === 'rejected'
   if (!errorHistorial.value) {
     const datos = historial.value
-    pagina.value = datos.page
-    paginas.value = datos.totalPages
-    historialOfertas.value = datos.history
-    item.bidsCount = datos.bidsCount
-    if (usarMock && datos.history.length) {
-      item.currentPrice = datos.history[0].amount
+    const lista = Array.isArray(datos) ? datos : (datos?.history || [])
+    pagina.value = Number(datos?.page ?? 0)
+    paginas.value = Number(datos?.totalPages ?? 1)
+    historialOfertas.value = lista
+    item.bidsCount = Number(datos?.bidsCount ?? lista.length)
+    if (usarMock && lista.length) {
+      item.currentPrice = lista[0].amount
       item.minNextBid = item.currentPrice + (item.minIncrement || 1000)
     }
   }
@@ -262,6 +263,14 @@ onBeforeUnmount(() => {
             {{ aviso }}
             <button v-if="!actualizando" type="button" class="btn-secundario" @click="actualizar()">Reintentar</button>
           </p>
+
+          <router-link
+            v-if="estadoVisible === 'FINALIZADA'"
+            :to="{ path: `/subastas/${subasta.id}/resultado` }"
+            class="btn-primario enlace-resultado"
+          >
+            Ver resultado de la subasta
+          </router-link>
 
           <FormularioPuja
             :subasta="subasta"
@@ -508,6 +517,12 @@ onBeforeUnmount(() => {
   margin: 0;
   font-size: 0.88rem;
   color: var(--suave);
+}
+
+.enlace-resultado {
+  display: inline-block;
+  text-align: center;
+  text-decoration: none;
 }
 
 .bloque-descripcion,

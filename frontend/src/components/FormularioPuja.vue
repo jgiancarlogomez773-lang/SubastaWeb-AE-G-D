@@ -97,6 +97,12 @@ watch(
   { immediate: true }
 )
 
+watch(montoMinimo, (nuevoMinimo) => {
+  if (ultimoAceptado.value != null && nuevoMinimo > ultimoAceptado.value) {
+    montoInput.value = String(nuevoMinimo)
+  }
+})
+
 watch(
   [() => props.subasta.id, () => sesion.usuario, estaFinalizada, reintento],
   async ([id, usuario, finalizada], _, invalidar) => {
@@ -231,9 +237,9 @@ async function manejarEnvio() {
           v-model="montoInput"
           type="text"
           inputmode="numeric"
-          :aria-describedby="errorValidacion ? 'minimo-cop error-cop' : 'minimo-cop'"
+          :aria-describedby="errorValidacion && alertaServidor?.tipo !== 'exito' ? 'minimo-cop error-cop' : 'minimo-cop'"
           :disabled="formularioBloqueado"
-          :aria-invalid="Boolean(errorValidacion || alertaServidor?.tipo === '422' || alertaServidor?.tipo === '409')"
+          :aria-invalid="Boolean((errorValidacion && alertaServidor?.tipo !== 'exito') || alertaServidor?.tipo === '422' || alertaServidor?.tipo === '409')"
           class="campo-oferta"
           @input="limpiarMensajes"
         />
@@ -243,7 +249,7 @@ async function manejarEnvio() {
         Mínimo <strong>{{ moneda.format(montoMinimo) }} COP</strong> ({{ referenciaMinimoTexto }}).
       </p>
 
-      <p v-if="errorValidacion" id="error-cop" class="mensaje-validacion" role="alert">
+      <p v-if="errorValidacion && alertaServidor?.tipo !== 'exito'" id="error-cop" class="mensaje-validacion" role="alert">
         {{ errorValidacion }}
       </p>
 

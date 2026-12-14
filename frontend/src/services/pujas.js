@@ -9,6 +9,7 @@ const pausa = (ms = 320) => new Promise((r) => setTimeout(r, ms))
 const STORAGE_KEY_HISTORIAL = 'subastaweb_historial_pujas_s3'
 const STORAGE_KEY_CONFLICTO = 'subastaweb_conflicto_409_s3'
 const CANAL_PUJAS = 'subastaweb_canal_pujas_s3'
+const TAMANO_PAGINA_HISTORIAL = 20
 
 const HISTORIAL_INICIAL = {
   101: [
@@ -170,26 +171,52 @@ function sanitizarOfertaPublica(item, index, total) {
 
   const numeroPostor = Math.max(1, total - index)
   const aliasAnonimo = seguro.alias || seguro.anonymousAlias || `Postor #${numeroPostor}`
+  const fechaIso = seguro.placedAt || seguro.createdAt || seguro.timestamp || new Date().toISOString()
 
   return {
-    id: seguro.id ?? `bid-${index}-${seguro.createdAt || ''}`,
+    id: seguro.id ?? `bid-${index}-${fechaIso}`,
     amount: Number(seguro.amount ?? seguro.offerAmount ?? 0),
-    createdAt: seguro.createdAt || seguro.timestamp || new Date().toISOString(),
+    createdAt: fechaIso,
+    placedAt: fechaIso,
     alias: aliasAnonimo,
     isLeader: index === 0,
   }
 }
 
 function normalizarHistorial(crudo) {
-  const lista = Array.isArray(crudo) ? crudo : crudo?.items || crudo?.bids || []
+  const lista = Array.isArray(crudo) ? crudo : crudo?.history || crudo?.items || crudo?.bids || []
   const total = lista.length
   return lista.map((item, index) => sanitizarOfertaPublica(item, index, total))
 }
 
-async function obtenerHistorialMock(auctionId) {
+function paginarHistorial(crudo, page = 0) {
+  const todas = normalizarHistorial(crudo)
+  const bidsCount = Number(crudo?.bidsCount ?? crudo?.totalElements ?? todas.length)
+  const paginaActual = Math.max(0, Number(page) || 0)
+
+  if (Array.isArray(crudo)) {
+    const totalPages = Math.max(1, Math.ceil(todas.length / TAMANO_PAGINA_HISTORIAL))
+    const inicio = paginaActual * TAMANO_PAGINA_HISTORIAL
+    return {
+      history: todas.slice(inicio, inicio + TAMANO_PAGINA_HISTORIAL),
+      page: paginaActual,
+      totalPages,
+      bidsCount,
+    }
+  }
+
+  return {
+    history: todas,
+    page: Number(crudo?.page ?? crudo?.number ?? paginaActual),
+    totalPages: Math.max(1, Number(crudo?.totalPages ?? Math.ceil(bidsCount / TAMANO_PAGINA_HISTORIAL))),
+    bidsCount,
+  }
+}
+
+async function obtenerHistorialMock(auctionId, page = 0) {
   await pausa(140)
   const mapa = obtenerMapaHistorialMock()
-  return normalizarHistorial(mapa[Number(auctionId)] || [])
+  return paginarHistorial(mapa[Number(auctionId)] || [], page)
 }
 
 async function releerLiderMock(auctionId, subastaActual = null) {
@@ -295,9 +322,9 @@ async function enviarPujaMock(auctionId, { amount, subasta }) {
   })
 }
 
-async function obtenerHistorialReal(auctionId) {
-  const resp = await pedir('GET', `/auctions/${encodeURIComponent(auctionId)}/bids`)
-  return normalizarHistorial(resp)
+async function obtenerHistorialReal(auctionId, page = 0) {
+  const resp = await pedir('GET', `/auctions/${encodeURIComponent(auctionId)}/bids?page=${encodeURIComponent(page)}`)
+  return paginarHistorial(resp, page)
 }
 
 async function releerLiderReal(auctionId, subastaActual = null) {
