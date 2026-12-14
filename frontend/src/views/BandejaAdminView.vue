@@ -1,9 +1,11 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { sesion } from '../stores/sesion'
 import {
   obtenerPendientesAdmin,
   aprobarSolicitudAdmin,
   rechazarSolicitudAdmin,
+  obtenerHistorialModeracion,
 } from '../services/subastas'
 
 const pendientes = ref([])
@@ -13,6 +15,11 @@ const error = ref('')
 const avisoBandeja = ref('')
 const avisoConflicto = ref('')
 
+// Historial de moderación (T4-07 - solo ADMIN, solo lectura)
+const historialModeracion = ref([])
+const cargandoHistorial = ref(false)
+const errorHistorial = ref('')
+
 // Estado de acciones de moderación (T2-06)
 const confirmandoAprobacion = ref(false)
 const mostrandoRechazo = ref(false)
@@ -21,6 +28,7 @@ const errorMotivo = ref('')
 const errorAccion = ref('')
 const procesandoAccion = ref(false)
 
+const esAdmin = computed(() => sesion.usuario?.role === 'ADMIN')
 const longitudMotivo = computed(() => motivoRechazo.value.trim().length)
 
 const moneda = new Intl.NumberFormat('es-CO', {
@@ -47,15 +55,37 @@ function resetearControlesDecision() {
   errorAccion.value = ''
 }
 
+async function cargarHistorial(auctionId) {
+  historialModeracion.value = []
+  errorHistorial.value = ''
+  if (!esAdmin.value || !auctionId) return
+
+  cargandoHistorial.value = true
+  try {
+    historialModeracion.value = await obtenerHistorialModeracion(auctionId)
+  } catch (e) {
+    if (e.status === 403) {
+      errorHistorial.value = 'No tienes permiso para consultar el historial de moderación.'
+    } else if (e.status !== 401) {
+      errorHistorial.value = 'No pudimos cargar el historial de moderación.'
+    }
+  } finally {
+    cargandoHistorial.value = false
+  }
+}
+
 function abrirDetalle(item) {
   avisoBandeja.value = ''
   avisoConflicto.value = ''
   resetearControlesDecision()
   seleccionada.value = item
+  cargarHistorial(item.id)
 }
 
 function volverABandeja() {
   resetearControlesDecision()
+  historialModeracion.value = []
+  errorHistorial.value = ''
   seleccionada.value = null
 }
 
@@ -137,6 +167,12 @@ async function confirmarRechazo() {
 async function cargarBandeja() {
   cargando.value = true
   error.value = ''
+  if (!esAdmin.value) {
+    error.value = 'No tienes permiso para acceder a esta sección.'
+    cargando.value = false
+    return
+  }
+
   try {
     const respuesta = await obtenerPendientesAdmin()
     const lista = Array.isArray(respuesta) ? respuesta : respuesta?.items || []
@@ -157,8 +193,8 @@ onMounted(cargarBandeja)
 
 <template>
   <section class="contenedor-admin">
-    <!-- Vista preliminar completa con acciones Aprobar / Rechazar (T2-06) -->
-    <template v-if="seleccionada">
+    <!-- Vista preliminar completa con historial de moderación y acciones Aprobar / Rechazar -->
+    <template v-if="seleccionada && esAdmin">
       <button type="button" class="btn-volver" @click="volverABandeja">
         &lt; Volver a la bandeja
       </button>
@@ -171,7 +207,8 @@ onMounted(cargarBandeja)
       <div class="tarjeta-detalle">
         <div class="marco-imagen">
           <img
-            v-if="seleccionada.imageUrl" @error="seleccionada.imageUrl = null"
+            v-if="seleccionada.imageUrl"
+            @error="seleccionada.imageUrl = null"
             :src="seleccionada.imageUrl"
             :alt="seleccionada.title"
           />
@@ -230,6 +267,51 @@ onMounted(cargarBandeja)
           </div>
         </dl>
 
+        <!-- Historial de moderación en solo lectura (exclusivo ADMIN) -->
+        <section
+          class="historial-moderacion"
+          aria-label="Historial de moderación"
+        >
+          <div class="encabezado-historial">
+            <h2>Historial de moderación</h2>
+            <span class="etiqueta-solo-lectura">Solo lectura</span>
+          </div>
+
+          <p v-if="cargandoHistorial" class="texto-suave">Cargando historial de rondas…</p>
+          <p v-else-if="errorHistorial" class="error-inline" role="alert">{{ errorHistorial }}</p>
+          <p v-else-if="!historialModeracion.length" class="texto-suave">
+            Sin decisiones previas registradas para esta subasta.
+          </p>
+
+          <ul v-else class="lista-rondas">
+            <li
+              v-for="registro in historialModeracion"
+              :key="registro.id || `${registro.reviewRound}-${registro.decidedAt}`"
+              class="item-ronda"
+            >
+              <div class="cabecera-ronda">
+                <strong>Ronda {{ registro.reviewRound || 1 }}</strong>
+                <span
+                  class="insignia-decision"
+                  :class="registro.decision === 'APROBADA' ? 'decision-aprobada' : 'decision-rechazada'"
+                >
+                  {{ registro.decision === 'APROBADA' ? 'Aprobada' : 'Rechazada' }}
+                </span>
+                <span class="texto-suave">
+                  {{ formatearFechaCorta(registro.decidedAt || registro.createdAt) }}
+                  <template v-if="registro.moderatorName"> · {{ registro.moderatorName }}</template>
+                </span>
+              </div>
+              <p v-if="registro.reason" class="causa-ronda">
+                <strong>Causa / motivo:</strong> {{ registro.reason }}
+              </p>
+              <p v-else class="causa-ronda texto-suave">
+                Sin observaciones o motivo adicional registrado.
+              </p>
+            </li>
+          </ul>
+        </section>
+
         <div class="zona-decision">
           <p class="nota-aprobacion">
             Al aprobar, la subasta pasa a <strong>Activa</strong> y el reloj de {{ seleccionada.durationHours }} h empieza en ese momento.
@@ -261,7 +343,7 @@ onMounted(cargarBandeja)
             </div>
           </div>
 
-          <!-- Panel de rechazo con motivo obligatorio (Mockup "Rechazar solicitud") -->
+          <!-- Panel de rechazo con motivo obligatorio -->
           <form
             v-else-if="mostrandoRechazo"
             class="panel-confirmacion panel-rechazar"
@@ -306,7 +388,7 @@ onMounted(cargarBandeja)
             </div>
           </form>
 
-          <!-- Botones principales de decisión (Mockup) -->
+          <!-- Botones principales de decisión -->
           <div v-else class="acciones-decision">
             <button type="button" class="btn-rechazar-outline" @click="iniciarRechazo">
               Rechazar
@@ -326,7 +408,7 @@ onMounted(cargarBandeja)
           <h1>Bandeja de revisión</h1>
           <p class="subtitulo">Solicitudes privadas pendientes de moderación antes de publicarse en el catálogo.</p>
         </div>
-        <button type="button" class="btn-secundario" :disabled="cargando" @click="cargarBandeja">
+        <button v-if="esAdmin" type="button" class="btn-secundario" :disabled="cargando" @click="cargarBandeja">
           Actualizar
         </button>
       </header>
@@ -340,7 +422,7 @@ onMounted(cargarBandeja)
 
       <div v-if="error" class="estado-caja error-caja" role="alert">
         <p>{{ error }}</p>
-        <button type="button" class="btn-secundario" @click="cargarBandeja">Reintentar</button>
+        <button v-if="esAdmin" type="button" class="btn-secundario" @click="cargarBandeja">Reintentar</button>
       </div>
 
       <div v-else-if="cargando" class="estado-caja" role="status">
@@ -654,6 +736,89 @@ onMounted(cargarBandeja)
   display: flex;
   gap: 2rem;
   flex-wrap: wrap;
+}
+
+/* Historial de moderación (solo lectura) */
+.historial-moderacion {
+  grid-column: 1 / -1;
+  padding-top: 1rem;
+  border-top: 1px solid var(--borde);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.encabezado-historial {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.encabezado-historial h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.etiqueta-solo-lectura {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--suave);
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+}
+
+.lista-rondas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.item-ronda {
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.cabecera-ronda {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.insignia-decision {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.18rem 0.6rem;
+  border-radius: 999px;
+}
+
+.decision-aprobada {
+  background: var(--menta);
+  color: var(--menta-texto);
+}
+
+.decision-rechazada {
+  background: var(--error-fondo);
+  color: var(--error-texto);
+}
+
+.causa-ronda {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--texto);
 }
 
 .zona-decision {

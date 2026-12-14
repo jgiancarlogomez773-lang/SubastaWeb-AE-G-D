@@ -124,6 +124,29 @@ const PENDIENTES_ADMIN_MOCK = [
   },
 ]
 
+const HISTORIAL_MODERACION_MOCK = {
+  201: [
+    {
+      id: 'h-201-1',
+      reviewRound: 1,
+      decision: 'RECHAZADA',
+      reason: 'La foto principal mostraba poca iluminación y faltaba indicar el estado de las cuerdas.',
+      moderatorName: 'Moderador Demo',
+      decidedAt: '2026-11-28T16:20:00Z',
+    },
+  ],
+  103: [
+    {
+      id: 'h-103-1',
+      reviewRound: 1,
+      decision: 'RECHAZADA',
+      reason: 'La descripción necesita más detalles sobre el modelo, estado de la batería y accesorios incluidos.',
+      moderatorName: 'Moderador Demo',
+      decidedAt: '2026-11-26T10:15:00Z',
+    },
+  ],
+}
+
 // Catálogo público simulado (solo ACTIVA y FINALIZADA)
 const CATALOGO_PUBLICO_MOCK = [
   {
@@ -417,6 +440,35 @@ async function rechazarAdminMock(id, reason) {
   return { ...actual }
 }
 
+async function historialModeracionMock(auctionId) {
+  await pausa(200)
+  const idNum = Number(auctionId)
+  const previos = HISTORIAL_MODERACION_MOCK[idNum] || []
+  const encontrada =
+    PENDIENTES_ADMIN_MOCK.find((s) => s.id === idNum) ||
+    MIS_SUBASTAS_MOCK.find((s) => s.id === idNum) ||
+    CATALOGO_PUBLICO_MOCK.find((s) => s.id === idNum)
+
+  const lista = [...previos]
+  if (encontrada && encontrada.status === 'RECHAZADA' && encontrada.rejectionReason) {
+    const yaIncluida = lista.some(
+      (r) => Number(r.reviewRound) === Number(encontrada.reviewRound || 1) && r.decision === 'RECHAZADA'
+    )
+    if (!yaIncluida) {
+      lista.push({
+        id: `h-${idNum}-${encontrada.reviewRound || 1}`,
+        reviewRound: encontrada.reviewRound || 1,
+        decision: 'RECHAZADA',
+        reason: encontrada.rejectionReason,
+        moderatorName: 'Moderador Demo',
+        decidedAt: encontrada.createdAt || new Date().toISOString(),
+      })
+    }
+  }
+
+  return lista.sort((a, b) => Number(b.reviewRound || 0) - Number(a.reviewRound || 0))
+}
+
 async function catalogoPublicoMock({ page = 1, size = 6, categoryId = '', status = '', q = '' } = {}) {
   await pausa(250)
   // Regla DoD: Visitante ve solo ACTIVA o FINALIZADA, nunca pendientes ni rechazadas
@@ -489,6 +541,19 @@ const rechazarAdminReal = (id, reason, contentVersion, reviewRound) =>
     reviewRound,
     contentVersion,
   })
+
+async function historialModeracionReal(auctionId) {
+  try {
+    const resp = await pedir('GET', `/admin/auctions/${encodeURIComponent(auctionId)}/moderation-history`)
+    const items = Array.isArray(resp) ? resp : resp?.items || resp?.history || []
+    return [...items].sort((a, b) => Number(b.reviewRound || 0) - Number(a.reviewRound || 0))
+  } catch (e) {
+    if (e.status === 404 || e.status === 501) {
+      return []
+    }
+    throw e
+  }
+}
 
 async function catalogoPublicoReal({ page = 1, size = 6, categoryId = '', status = '', q = '' } = {}) {
   const params = new URLSearchParams()
@@ -571,5 +636,6 @@ export const editarYReenviarSolicitud = usarMock ? editarYReenviarMock : editarY
 export const obtenerPendientesAdmin = usarMock ? pendientesAdminMock : pendientesAdminReal
 export const aprobarSolicitudAdmin = usarMock ? aprobarAdminMock : aprobarAdminReal
 export const rechazarSolicitudAdmin = usarMock ? rechazarAdminMock : rechazarAdminReal
+export const obtenerHistorialModeracion = usarMock ? historialModeracionMock : historialModeracionReal
 export const obtenerCatalogoPublico = usarMock ? catalogoPublicoMock : catalogoPublicoReal
 export const obtenerDetallePublico = usarMock ? detallePublicoMock : detallePublicoReal
