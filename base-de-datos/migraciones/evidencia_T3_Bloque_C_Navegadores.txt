@@ -1,0 +1,134 @@
+EVIDENCIA DE INTEGRACION - SPRINT 3 - BLOQUE C
+Fecha: 13/12/2026
+Commit evaluado: e9e4682
+Rama: integracion/recuperacion-sprint-3
+Resultado: 21/21 escenarios aprobados.
+
+ENTORNO
+PostgreSQL aislado con migraciones Flyway V1-V6.
+Spring Boot y frontend real, sin mocks.
+Chrome y Edge con perfiles temporales independientes.
+Datos sinteticos: 5 usuarios, 5 subastas y 27 ofertas iniciales.
+Intervalo de cierre automatico: 30000 ms.
+Puertos temporales: 64773, 64774, 64775, 64883 y 59230.
+
+HISTORIAL DE EJECUCIONES
+Primera ejecucion: fallo de codificacion durante la preparacion.
+Segunda ejecucion: 18/20 escenarios aprobados.
+Tercera ejecucion: 20/21 escenarios aprobados.
+Cuarta ejecucion: 21/21 escenarios aprobados.
+
+CORRECCION DEL LABORATORIO
+Se sustituyo la pulsacion simulada de Enter por un clic.
+Se sustituyo la interrupcion de conexion por HTTP 503.
+Se agregaron diagnosticos del POST, respuesta y persistencia.
+No se modifico el codigo de produccion para esta correccion.
+No se determino una causa individual del timeout anterior.
+
+LIMITACIONES
+Contraste y geometria evaluados de forma aproximada.
+No constituye una certificacion completa de accesibilidad.
+Las cuentas y subastas se prepararon con datos sinteticos.
+No sustituye la prueba integral del flujo completo del MVP.
+Las capturas fueron generadas automaticamente.
+Pendiente inspeccion visual individual de las capturas.
+Pendiente reconciliar PR #119 y repetir pruebas pertinentes
+sobre el candidato integrado definitivo.
+
+LIMPIEZA
+Node finalizo con codigo 0.
+HTTP, Chrome, Edge, Java y PostgreSQL cerrados.
+Los cinco puertos temporales quedaron libres.
+
+REGISTRO ORIGINAL DE LA EJECUCION DEFINITIVA
+
+Preparación SQL "Rol administrador en cuenta sintética, subastas con duración de 24 h, imagen PNG local, un cierre previo con evento, 27 ofertas y ajuste del vencimiento de la quinta con inicio y aprobación coherentes. Contraste y geometría aproximados."
+seed "5|5|27|2"
+chrome "Chrome/158.0.8127.108"
+edge "Edg/159.0.4402.55"
+visitante post 0
+visitante "aprobado"
+propietario post 0
+propietario "aprobado"
+admin post 0
+admin "aprobado"
+image 640
+aproximado desktop {"W":1351,"scroll":1351,"bad":[],"overlap":false,"contrast":{".btn-ofertar":[5.48,"1"],".btn-atajo":[8.38,"1"],".etiqueta-campo":[15.07,"1"],".ayuda-minimo":[6.13,"1"],".campo-oferta":[14.42,"1"],".valor-tiempo":[5.48,"1"]}}
+imagen "aprobado"
+invalid  ["",true,"true","minimo-cop error-cop","Ingresa un monto válido en pesos colombianos (COP)."]
+invalid -10 ["-10",true,"true","minimo-cop error-cop","Ingresa un monto válido en pesos colombianos (COP)."]
+invalid 60000,5 ["60000,5",true,"true","minimo-cop error-cop","Ingresa un monto válido en pesos colombianos (COP)."]
+invalid 59999 ["59999",true,"true","minimo-cop error-cop","El importe es insuficiente para una nueva oferta. Elige al menos $ 60.000 COP."]
+invalidos "aprobado"
+focus ["input-oferta-cop","solid","2px","rgb(4, 120, 87)"]
+focus ["Mínimo","solid","2px","rgb(4, 120, 87)"]
+focus ["+ $5.000","solid","2px","rgb(4, 120, 87)"]
+focus ["+ $10.000","solid","2px","rgb(4, 120, 87)"]
+focus ["Ofertar","solid","2px","rgb(4, 120, 87)"]
+label "Tu oferta (COP)"
+teclado "aprobado"
+poll {"fromClick":7569,"fromReceipt":7447,"reads":1,"posts":1,"http":[201],"state":["60000",true,"El importe es insuficiente para una nueva oferta. Elige al menos $ 81.000 COP.","$ 80.000 COP"]}
+polling "aprobado"
+channel {"fromClick":348,"afterReceipt":146,"events":1,"value":"81000"}
+canal "aprobado"
+catalog true
+catalogo "aprobado"
+retry true
+propiedad-reintento "aprobado"
+aproximado mobile {"W":360,"scroll":360,"bad":[],"overlap":false,"contrast":{".btn-ofertar":[5.48,"1"],".btn-atajo":[8.38,"1"],".etiqueta-campo":[15.07,"1"],".ayuda-minimo":[6.13,"1"],".campo-oferta":[14.42,"1"],".valor-tiempo":[5.48,"1"]}}
+aproximado mobileInvalid {"W":360,"scroll":360,"bad":[],"overlap":false,"contrast":{".btn-ofertar":[5.48,"0.55"],".btn-atajo":[8.38,"1"],".etiqueta-campo":[15.07,"1"],".ayuda-minimo":[6.13,"1"],".mensaje-validacion":[7.71,"1"],".campo-oferta":[14.42,"1"],".valor-tiempo":[5.48,"1"]}}
+vacia-activa "aprobado"
+diagnosticoRecibo {"posts":1,"status":[201],"cuts":2,"bids":"1","success":true,"warning":true}
+receiptAfterFailure "status"
+cutDetail {"cuts":2,"posts":1,"status":[201]}
+recibo "aprobado"
+emptyStates true
+vacia-final "aprobado"
+error-historial "aprobado"
+page1 [[86000,"Postor 3"],[85000,"Postor 2"],[84000,"Postor 1"],[83000,"Postor 3"],[82000,"Postor 2"],[81000,"Postor 1"],[80000,"Postor 3"],[79000,"Postor 2"],[78000,"Postor 1"],[77000,"Postor 3"],[76000,"Postor 2"],[75000,"Postor 1"]]
+aproximado pageLayout1 {"W":360,"scroll":360,"bad":[],"overlap":false,"contrast":{".btn-ofertar":[5.48,"1"],".btn-atajo":[8.38,"1"],".etiqueta-campo":[15.07,"1"],".ayuda-minimo":[6.13,"1"],".campo-oferta":[14.42,"1"],".valor-tiempo":[5.48,"1"],".alias-anonimo":[5.87,"1"],".fecha-corta":[5.87,"1"],"nav[aria-label] button:not(:disabled)":[8.38,"1"]}}
+page2 [[74000,"Postor 3"],[73000,"Postor 2"],[72000,"Postor 1"],[71000,"Postor 3"],[70000,"Postor 2"],[69000,"Postor 1"],[68000,"Postor 3"],[67000,"Postor 2"],[66000,"Postor 1"],[65000,"Postor 3"],[64000,"Postor 2"],[63000,"Postor 1"]]
+aproximado pageLayout2 {"W":360,"scroll":360,"bad":[],"overlap":false,"contrast":{".btn-ofertar":[5.48,"1"],".btn-atajo":[8.38,"1"],".etiqueta-campo":[15.07,"1"],".ayuda-minimo":[6.13,"1"],".campo-oferta":[14.42,"1"],".valor-tiempo":[5.48,"1"],".alias-anonimo":[5.87,"1"],".fecha-corta":[5.87,"1"],"nav[aria-label] button:not(:disabled)":[8.38,"1"]}}
+page3 [[62000,"Postor 3"],[61000,"Postor 2"],[60000,"Postor 1"]]
+aproximado pageLayout3 {"W":360,"scroll":360,"bad":[],"overlap":false,"contrast":{".btn-ofertar":[5.48,"1"],".btn-atajo":[8.38,"1"],".etiqueta-campo":[15.07,"1"],".ayuda-minimo":[6.13,"1"],".campo-oferta":[14.42,"1"],".valor-tiempo":[5.48,"1"],".alias-anonimo":[5.87,"1"],".fecha-corta":[5.87,"1"],"nav[aria-label] button:not(:disabled)":[8.38,"1"]}}
+paginacion "aprobado"
+historyDTO true
+privacidad "aprobado"
+timerStart ["00:00:15",14.35]
+contador "aprobado"
+closedSQL "FINALIZADA|14.472|1"
+cierre-db "aprobado"
+noReload true
+cierre-ui "aprobado"
+S4 "aprobado"
+SQL "1|2|81000\r\n2|1|60000\r\n4|27|86000"
+integridad "aprobado"
+HTTP cerrado "64775"
+browserExit ["chrome",41548,0,"64883"]
+browserExit ["edge",29432,0,"59230"]
+cleanup ["fulfilled","fulfilled","fulfilled"]
+matriz {"visitante":"aprobado","propietario":"aprobado","admin":"aprobado","imagen":"aprobado","invalidos":"aprobado","teclado":"aprobado","polling":"aprobado","canal":"aprobado","catalogo":"aprobado","propiedad-reintento":"aprobado","vacia-activa":"aprobado","recibo":"aprobado","vacia-final":"aprobado","error-historial":"aprobado","paginacion":"aprobado","privacidad":"aprobado","contador":"aprobado","cierre-db":"aprobado","cierre-ui":"aprobado","S4":"aprobado","integridad":"aprobado"}
+
+
+INVENTARIO DE CAPTURAS
+admin.png | 46670 bytes | SHA256: C9471DBCBCE05C74F707BF461B18771D8E357D6A32E1CD75936B09193D0E3D31
+canal.png | 51424 bytes | SHA256: 75F9B2A4761A3CFA2D8545F5C563E80F1DEABB7FD7AD3795065B35519DB91642
+catalog.png | 41674 bytes | SHA256: 8CB878B19E6F097B01D7175AFDE9D60781CD08B66DDCBAF8ED77C8AA391928B7
+closed.png | 33157 bytes | SHA256: 3D79C75BC9E6067ED23EA52C1AF34CF6B6935697F5552A3F41796F019740E48E
+desktop.png | 46136 bytes | SHA256: 7240B65B69285808C41BA4D547B6A9A94C585E2073823BC739CC408CC58129B7
+empty-final.png | 27115 bytes | SHA256: B2A3043D95DD8A94976BA0B8052F67E69BB2569643F3DDAC42D6F3E5E9959D78
+error-historial.png | 26527 bytes | SHA256: 42F101724B2154A1776FD4F1B31F4F3AD2B930D846A797E918B99726B815EBBA
+final-confirmada.png | 33551 bytes | SHA256: 2D3306BDFAB34A60D5E0E7C0B0B6B3A5463E5EA639655283C70D8C408A90CBBE
+focus.png | 47312 bytes | SHA256: C3082FB99CBF6ECAE4B46B235A38C06A166777CE97BED1651C7DB31C5730D023
+mobile.png | 25745 bytes | SHA256: 83DCD675DA0D00A2E170393CD56A82ACDF96F52A09C5291DE6D50C0F3BD62EF0
+mobile-invalid.png | 28406 bytes | SHA256: 766536F94DA3593830451937BA6F5CD29150B55E8522C88711E5381104634417
+page1.png | 47179 bytes | SHA256: 21CA3F973317A88F4725AF3AED7650035654C4EE343E827F3DCEA6CA55798B88
+page2.png | 46760 bytes | SHA256: 04F4A4E8230727D756AFF4327DA1A9433E70551E49CF0583F7C43A68CA664EF2
+page3.png | 30922 bytes | SHA256: 6BF290C0408671E5286D089343B89382C6BEDE262B3304EC8036A5C91ED973B1
+polling.png | 49439 bytes | SHA256: CC8ED11C2153F77C9DB50033351A51F431A660C7A2C6C899EE9CA4D1083C3F9A
+propietario.png | 47894 bytes | SHA256: 929A20BB772D0848F2C22E7E611680FCCAB1D0168AAB28F64E1FCB26CDDB980D
+receipt.png | 49957 bytes | SHA256: 17C4F949F663FE418C9C8644B69F464375C3FB99AAE5B767FD46AB28832363C4
+receipt-failed-read.png | 30444 bytes | SHA256: 8782E0955DB47C18D248DAEEE80A74DCBD06B6EBBCA5D48239ED79D3C3443190
+retry.png | 27049 bytes | SHA256: CB51E5B51378923E421CE0CBFF7F9E3C45D76D7BA55438619B596A8617A11062
+timer.png | 31608 bytes | SHA256: A0C9E59DF390B786E70EA74C1DD19A233593FFAE5B2403350C3B07A01EFB8977
+visitante.png | 45336 bytes | SHA256: E13C6C0432B8A3965FFA951C4F44F6E093E3379E328BDF56732FAE2C4F2081A3

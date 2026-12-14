@@ -7,7 +7,7 @@ export const TIPOS_IMAGEN = ['image/jpeg', 'image/png', 'image/webp']
 export const MAX_IMAGEN_BYTES = 3 * 1024 * 1024
 
 export function validarImagen(archivo) {
-  if (!archivo) return 'Debes adjuntar una imagen.'
+  if (!archivo || archivo.size === 0) return 'Debes adjuntar una imagen.'
   if (!TIPOS_IMAGEN.includes(archivo.type)) return 'La imagen debe ser JPG, PNG o WebP.'
   if (archivo.size > MAX_IMAGEN_BYTES) return 'La imagen supera el máximo de 3 MB.'
   return ''

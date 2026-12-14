@@ -19,7 +19,7 @@
 | EN-09 | Se intenta pujar sobre una subasta PENDIENTE, RECHAZADA o FINALIZADA | La oferta no se registra | PENDIENTE o RECHAZADA: 404 `AUCTION_NOT_PUBLIC` (no se revela que existe). FINALIZADA: 409 `AUCTION_CLOSED` |
 | EN-10 | Se intenta pujar una cantidad no entera, negativa o vacía | La oferta no se registra | 422 `VALIDATION_ERROR` |
 | EN-11 | La carga del detalle falla por red | No se muestra un temporizador inexacto como válido | Estado de carga/error y botón Reintentar |
-| EN-12 | Falla el envío de una oferta por red | La oferta no se marca como registrada | Error visual y posibilidad de reintentar |
+| EN-12 | El comprador envía una oferta y se pierde la conexión antes de recibir respuesta | La oferta no se marca como registrada en la interfaz si no se recibió respuesta satisfactoria; el servidor pudo haberla registrado | Error visual; actualizar la subasta y verificar el precio e historial antes de reintentar |
 | EN-13 | El cierre se ejecuta antes del vencimiento | No cambia ninguna subasta | Cero subastas cerradas |
 | EN-14 | Una subasta vencida tiene pujas | Pasa a FINALIZADA una sola vez | El mayor bid válido queda como ganador |
 | EN-15 | Una subasta vencida no tiene pujas | Pasa a FINALIZADA con ganador nulo | `winner_bid_id = NULL` |
@@ -38,7 +38,7 @@
 | Subasta vencida | `Esta subasta ya terminó; no se aceptan más ofertas.` |
 | Sin ofertas | `Esta subasta terminó sin ofertas.` |
 | Error al cargar | `No pudimos cargar la subasta. Revisa tu conexión e inténtalo de nuevo.` |
-| Error al ofertar | `No pudimos enviar tu oferta. Revisa tu conexión e inténtalo de nuevo. Tu oferta no se registró.` |
+| Error al ofertar (resultado incierto) | `No pudimos confirmar si tu oferta se registró. Actualiza la subasta antes de volver a intentarlo.` |
 | Error de sincronización | `No pudimos sincronizar la hora con el servidor. El tiempo que ves puede no ser exacto.` |
 | Finalizada | `Finalizada` / `Esta subasta ya terminó y no recibe más ofertas.` |
 
@@ -69,9 +69,9 @@ Las verificaciones SQL de concurrencia y cierre ya tienen cobertura en `base-de-
 ## 5. Evidencia y aprobación
 
 - [x] PO-02 valida los escenarios negativos y textos de interfaz.
-- [ ] Evidencia enlazada a la tarjeta G3-02.
+- [x] Evidencia enlazada a la [tarjeta G3-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/8).
 - [x] T3-01 puede comenzar una vez aprobados los mensajes y estados.
-- [ ] Los resultados de T3-17 y T3-18 quedan adjuntos al HITO-S3.
+- [x] Resultados vinculados al hito Sprint 3 por las tarjetas [T3-17](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/65) y [T3-18](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/66).
 
 | Rol | Responsable | Fecha | Aprobado |
 | --- | --- | --- | --- |
@@ -85,3 +85,13 @@ Las verificaciones SQL de concurrencia y cierre ya tienen cobertura en `base-de-
 | 13/12/2026 | EN-03 responde 409 `BID_BELOW_MINIMUM`, igual que G3-01 (decisión 3). | PO-01 |
 | 13/12/2026 | EN-09 responde 404 `AUCTION_NOT_PUBLIC` en subastas PENDIENTE o RECHAZADA y 409 `AUCTION_CLOSED` en FINALIZADA. | PO-01 |
 | 13/12/2026 | PO-02 reemplaza y aprueba el acta G3-02, quedando alineada con G3-01 y los escenarios de aceptación del Sprint 3. | PO-02 |
+| 13/12/2026 | EN-12 conserva que la interfaz no confirma la oferta sin respuesta satisfactoria, sin afirmar que el servidor no la registró; se debe actualizar la subasta antes de reintentar. | PO-02 |
+
+
+## Nota de actualización del 14/12/2026 · [#133, ratificación de PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7686711115)
+
+D03 y D08 · S3-F09 (#8, #49, #52). La atribución histórica de la carrera a otra persona queda sustituida para 409 `BID_BELOW_MINIMUM` por «El importe ya no alcanza el mínimo vigente. Revisa el precio y el historial antes de volver a ofertar.». El mínimo actualizado se muestra en el formulario. Se mantienen la validación local, el mensaje de cierre y EN-12 sin reenvío automático. Ver [contrato vigente](../../contratos/sprint-3.md).
+
+## Cierre documental local · 14/12/2026
+
+[D09 · PO-02, 14/12/2026](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7695306970). Se acepta E16 y se cierran localmente EN-12 y G3-02. La prohibición de reintentos se aplica al código de SubastaWeb. Se acepta el riesgo de repetición por el transporte incluso si la primera puja quedó registrada. D03 sigue vigente ante un 409 por mínimo insuficiente. Se mantienen las reglas de comunicación incierta y la implementación actual. La verificación de los enlaces del hito es documental y no implica el cierre remoto de T3-18. Véase la [certificación y evidencia de aceptación](Certificacion_Tecnica_273_MVP.md).

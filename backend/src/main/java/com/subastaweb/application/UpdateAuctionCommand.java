@@ -5,5 +5,7 @@ public record UpdateAuctionCommand(
         String description,
         Long categoryId,
         Long startingPrice,
-        Integer durationHours) {
+        Integer durationHours,
+        Integer contentVersion,
+        byte[] image) {
 }

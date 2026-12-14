@@ -45,11 +45,15 @@ public class AuctionImage {
 
     public AuctionImage(Auction auction, String storageKey, String mimeType, int fileSizeBytes) {
         this.auction = auction;
+        replace(storageKey, mimeType, fileSizeBytes);
+        this.position = 1;
+        this.createdAt = Instant.now();
+    }
+
+    public void replace(String storageKey, String mimeType, int fileSizeBytes) {
         this.storageKey = storageKey;
         this.mimeType = mimeType;
         this.fileSizeBytes = fileSizeBytes;
-        this.position = 1;
-        this.createdAt = Instant.now();
     }
 
     public Long getId() {

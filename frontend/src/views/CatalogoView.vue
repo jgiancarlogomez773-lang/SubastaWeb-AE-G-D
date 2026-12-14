@@ -1,8 +1,9 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
-import { obtenerCatalogoPublico, obtenerCategorias } from '../services/subastas'
+import { obtenerCatalogoPublico, obtenerCategorias, obtenerDetallePublico } from '../services/subastas'
 import { usarMock } from '../services/auth'
+import { contador, restante, sincronizarPujas, sincronizarReloj } from '../services/estadoPujas.js'
 
 const router = useRouter()
 
@@ -24,22 +25,41 @@ const moneda = new Intl.NumberFormat('es-CO', {
   maximumFractionDigits: 0,
 })
 
-function tiempoRestante(item) {
-  if (item.status === 'FINALIZADA') return 'Subasta finalizada'
-  if (!item.endsAt) return `Duración ${item.durationHours || 24} h`
-  const diffMs = new Date(item.endsAt).getTime() - Date.now()
-  if (Number.isNaN(diffMs)) return ''
-  if (diffMs <= 0) return 'Cierre inminente'
+const ahora = ref(performance.now())
+let detener
+let tick
 
-  const minutosTotales = Math.floor(diffMs / 60000)
-  const horas = Math.floor(minutosTotales / 60)
-  const minutos = minutosTotales % 60
-  if (horas >= 24) {
-    const dias = Math.floor(horas / 24)
-    const horasResto = horas % 24
-    return `Quedan ${dias} d ${horasResto} h`
+function finalizada(item) {
+  return restante(item, ahora.value) === 0
+}
+
+function etiquetaPrecio(item) {
+  if (item.desactualizada) return 'Precio sin actualizar'
+  return item.minNextBid > item.currentPrice || item.bidsCount ? 'Puja actual' : 'Precio inicial'
+}
+
+function tiempoRestante(item) {
+  if (finalizada(item)) return 'Subasta finalizada'
+  return contador(restante(item, ahora.value))
+}
+
+// El resumen público incluye el precio inicial. Consultar solo las tarjetas visibles.
+function refrescarTarjetas(id) {
+  for (const item of subastas.value) {
+    if (id != null && Number(item.id) !== id) continue
+    if (item.sincronizando || (item.status === 'FINALIZADA' && item.referencia != null)) continue
+    item.sincronizando = true
+    obtenerDetallePublico(item.id).then(detalle => {
+      const datos = sincronizarReloj(usarMock
+        ? { ...detalle, serverTime: new Date().toISOString() }
+        : detalle)
+      if (item.imageUrl === null) datos.imageUrl = null
+      Object.assign(item, datos, { desactualizada: false })
+    }).catch(e => {
+      if (e.status === 404 || e.status === 403) subastas.value = subastas.value.filter(s => s !== item)
+      else item.desactualizada = true
+    }).finally(() => { item.sincronizando = false })
   }
-  return `Quedan ${horas} h ${minutos} min`
 }
 
 async function cargarCatalogo(nuevaPagina = pagina.value) {
@@ -54,7 +74,8 @@ async function cargarCatalogo(nuevaPagina = pagina.value) {
       categoryId: categoriaSeleccionada.value,
       status: estadoSeleccionado.value,
     })
-    subastas.value = res.items
+    subastas.value = res.items.map(item => ({ ...item }))
+    refrescarTarjetas()
     pagina.value = res.page
     totalPaginas.value = res.totalPages
     totalItems.value = res.totalItems
@@ -80,11 +101,18 @@ function irADetalle(id) {
 }
 
 onMounted(async () => {
+  tick = window.setInterval(() => { ahora.value = performance.now() }, 1000)
+  detener = sincronizarPujas(refrescarTarjetas, 30000)
   const [cats] = await Promise.all([
     obtenerCategorias().catch(() => []),
     cargarCatalogo(1),
   ])
   categorias.value = Array.isArray(cats) ? cats : []
+})
+
+onBeforeUnmount(() => {
+  detener?.()
+  window.clearInterval(tick)
 })
 </script>
 
@@ -180,9 +208,9 @@ onMounted(async () => {
             </div>
             <span
               class="insignia-estado"
-              :class="item.status === 'ACTIVA' ? 'estado-activa' : 'estado-finalizada'"
+              :class="!finalizada(item) ? 'estado-activa' : 'estado-finalizada'"
             >
-              {{ item.status === 'ACTIVA' ? 'Activa' : 'Finalizada' }}
+              {{ !finalizada(item) ? 'Activa' : 'Finalizada' }}
             </span>
           </div>
 
@@ -192,7 +220,7 @@ onMounted(async () => {
 
             <div class="bloque-precio">
               <span class="etiqueta-precio">
-                {{ Number(item.bidsCount || 0) > 0 ? 'Puja actual' : 'Precio inicial' }}
+                {{ etiquetaPrecio(item) }}
               </span>
               <strong class="valor-precio">
                 {{ moneda.format(Number(item.currentPrice ?? item.startingPrice ?? 0)) }} COP
@@ -201,7 +229,7 @@ onMounted(async () => {
 
             <div class="pie-producto">
               <span class="tiempo-producto">{{ tiempoRestante(item) }}</span>
-              <span class="pujas-producto">
+              <span v-if="item.bidsCount != null" class="pujas-producto">
                 {{ Number(item.bidsCount || 0) }} {{ Number(item.bidsCount || 0) === 1 ? 'puja' : 'pujas' }}
               </span>
             </div>

@@ -10,3 +10,13 @@ Responsables: D08, D09.
 
 Siete tablas: `users`, `categories`, `auctions`, `auction_images`, `bids`, `moderation_reviews`, `auction_status_events`.
 Modelo en `../Docs/08_Diagramas/01_Modelo_Entidad_Relacion.png`.
+
+## Sprint 4 (release)
+
+| Tarea | Archivos |
+|---|---|
+| T4-15 | `semillas/demo_release_T4-15.sql` (cuentas y subastas de demo) y `scripts/inicializar_demo_T4-15.ps1` (base nueva, semillas, respaldo y prueba de restauración) |
+| T4-16 | `migraciones/auditoria_integridad_T4-16.sql` (checklist de ganador, fechas y cierre; P0 debe dar 0) y `migraciones/control_positivo_T4-16.sql` |
+| T4-17 | `pruebas/regresion_bd_T4-17.ps1` (todas las verificaciones de BD) y `pruebas/api_roles_T4-17.ps1` (pruebas HTTP por rol) |
+| T4-18 | `pruebas/smoke_test_T4-18.ps1` y la guía de instalación del `README.md` principal |
+

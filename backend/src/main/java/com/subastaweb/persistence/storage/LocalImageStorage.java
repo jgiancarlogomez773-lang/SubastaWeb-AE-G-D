@@ -29,7 +29,13 @@ public class LocalImageStorage implements ImageStorage {
         String name = UUID.randomUUID() + "." + extension;
         try {
             Files.createDirectories(root);
-            Files.write(root.resolve(name), content, StandardOpenOption.CREATE_NEW);
+            var stream = Files.newOutputStream(root.resolve(name), StandardOpenOption.CREATE_NEW);
+            try (stream) {
+                stream.write(content);
+            } catch (IOException failure) {
+                delete(name);
+                throw failure;
+            }
         } catch (IOException e) {
             throw new UncheckedIOException("No se pudo guardar la imagen", e);
         }
@@ -52,7 +58,9 @@ public class LocalImageStorage implements ImageStorage {
     @Override
     public void delete(String name) {
         try {
-            Files.deleteIfExists(root.resolve(name));
+            Path path = root.resolve(name).normalize();
+            if (!root.equals(path.getParent()) || !Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return;
+            Files.deleteIfExists(path);
         } catch (IOException e) {
             log.warn("No se pudo borrar un archivo temporal de imagen", e);
         }

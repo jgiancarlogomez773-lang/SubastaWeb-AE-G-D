@@ -1,5 +1,5 @@
 // Cliente HTTP mínimo para la API (prefijo /api/v1, sesión por cookie HttpOnly SameSite=Lax).
-// El backend no usa token CSRF: protege con SameSite y CORS restringido (SecurityConfig).
+// Token de sesión efímero. Nunca repetir una escritura ante un fallo de transporte.
 // Errores del contrato: { code, message, requestId, details: [{ field, message }] }.
 
 const BASE = '/api/v1'
@@ -24,6 +24,15 @@ export function registrarSesionExpirada(fn) {
 export async function pedir(metodo, ruta, cuerpo) {
   const cabeceras = { Accept: 'application/json' }
   const opciones = { method: metodo, headers: cabeceras, credentials: 'same-origin' }
+  if (ruta === '/auctions/mine') opciones.cache = 'no-store'
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(metodo.toUpperCase())) {
+    const respuesta = await fetch(BASE + '/auth/csrf', {
+      method: 'GET', credentials: 'same-origin', cache: 'no-store',
+    })
+    const datos = await respuesta.json().catch(() => null)
+    if (!respuesta.ok || !datos?.token) throw new ErrorApi(respuesta.status, datos)
+    cabeceras['X-CSRF-TOKEN'] = datos.token
+  }
   if (cuerpo instanceof FormData) {
     opciones.body = cuerpo
   } else if (cuerpo !== undefined) {

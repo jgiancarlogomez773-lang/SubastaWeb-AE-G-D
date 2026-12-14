@@ -1,8 +1,7 @@
-// Servicio de autenticación. Con VITE_USAR_MOCK distinto de 'false' usa datos
-// simulados que respetan el contrato; T1-06 conecta la sesión real.
+// La demo simulada se activa explícitamente con VITE_USAR_MOCK=true.
 import { pedir, ErrorApi } from './api'
 
-export const usarMock = import.meta.env.VITE_USAR_MOCK !== 'false'
+export const usarMock = import.meta.env.VITE_USAR_MOCK === 'true'
 
 const USUARIOS_MOCK = [
   { id: 1, fullName: 'Usuario Demo', email: 'usuario@example.test', password: 'Demo1234', role: 'USER' },

@@ -55,6 +55,11 @@ function elegirImagen(evento) {
 
 function alSoltarImagen(evento) {
   arrastrando.value = false
+  if (evento.dataTransfer?.files?.length > 1) {
+    procesarArchivo(null)
+    errores.value.image = 'Elige una sola imagen.'
+    return
+  }
   const archivo = evento.dataTransfer?.files?.[0] || null
   if (archivo) procesarArchivo(archivo)
 }
@@ -197,6 +202,7 @@ function otraSolicitud() {
           accept="image/jpeg,image/png,image/webp"
           class="input-oculto"
           :aria-invalid="!!errores.image"
+          :aria-describedby="errores.image ? 'error-imagen' : undefined"
           @change="elegirImagen"
         />
         <template v-if="vistaPrevia">
@@ -212,7 +218,7 @@ function otraSolicitud() {
           <label for="image" class="btn-elegir">Elegir archivo</label>
         </template>
       </div>
-      <small v-if="errores.image" class="campo-error">{{ errores.image }}</small>
+      <small id="error-imagen" v-if="errores.image" class="campo-error">{{ errores.image }}</small>
 
       <div class="pie-formulario">
         <span class="ayuda">ⓘ Tu subasta quedará privada hasta que un administrador la apruebe.</span>
@@ -346,6 +352,11 @@ textarea[aria-invalid='true'] {
 .zona-imagen.arrastrando {
   border-color: var(--primario);
   background: var(--menta);
+}
+
+.zona-imagen:focus-within {
+  outline: 3px solid currentColor;
+  outline-offset: 4px;
 }
 
 .zona-imagen.invalida {

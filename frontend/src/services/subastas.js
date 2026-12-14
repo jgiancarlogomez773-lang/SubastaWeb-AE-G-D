@@ -1,8 +1,9 @@
-// Servicio de subastas. Con VITE_USAR_MOCK distinto de 'false' usa datos simulados;
-// con 'false' consume la API real en /api/v1.
+// Servicio de subastas. VITE_USAR_MOCK=true activa la demo simulada.
 import { pedir, ErrorApi } from './api'
 import { usarMock } from './auth'
 import { construirFormulario } from './formularioSolicitud'
+
+const STORAGE_KEY_HISTORIAL_PUJAS = 'subastaweb_historial_pujas_s3'
 
 const CATEGORIAS_MOCK = [
   { id: 1, name: 'Accesorios' },
@@ -249,6 +250,26 @@ const CATALOGO_PUBLICO_MOCK = [
 
 const pausa = (ms = 400) => new Promise((r) => setTimeout(r, ms))
 
+function sincronizarConPujasMock(item) {
+  if (!item || typeof window === 'undefined') return item
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY_HISTORIAL_PUJAS)
+    if (!raw) return item
+    const mapa = JSON.parse(raw)
+    const pujas = mapa?.[Number(item.id)]
+    if (!Array.isArray(pujas) || pujas.length === 0) return item
+
+    const lider = Number(pujas[0]?.amount ?? item.currentPrice ?? item.startingPrice ?? 0)
+    return {
+      ...item,
+      currentPrice: Math.max(lider, Number(item.currentPrice ?? 0)),
+      bidsCount: Math.max(pujas.length, Number(item.bidsCount || 0)),
+    }
+  } catch {
+    return item
+  }
+}
+
 async function categoriasMock() {
   await pausa(150)
   return CATEGORIAS_MOCK
@@ -298,7 +319,7 @@ async function editarYReenviarMock(id, datos) {
   const duracionNueva = Number(datos.durationHours)
 
   const sinCambios =
-    tituloNuevo === actual.title &&
+    !datos.image && tituloNuevo === actual.title &&
     descNueva === actual.description &&
     catNueva === Number(actual.categoryId) &&
     precioNuevo === Number(actual.startingPrice) &&
@@ -314,6 +335,12 @@ async function editarYReenviarMock(id, datos) {
   const catObj = CATEGORIAS_MOCK.find((c) => c.id === catNueva)
   const actualizada = {
     ...actual,
+    imageUrl: datos.image ? await new Promise((resolve, reject) => {
+      const lector = new FileReader()
+      lector.onload = () => resolve(lector.result)
+      lector.onerror = () => reject(lector.error)
+      lector.readAsDataURL(datos.image)
+    }) : actual.imageUrl,
     title: tituloNuevo,
     description: descNueva,
     categoryId: catNueva,
@@ -417,7 +444,7 @@ async function catalogoPublicoMock({ page = 1, size = 6, categoryId = '', status
   // Regla DoD: Visitante ve solo ACTIVA o FINALIZADA, nunca pendientes ni rechazadas
   let visibles = CATALOGO_PUBLICO_MOCK.filter(
     (s) => s.status === 'ACTIVA' || s.status === 'FINALIZADA'
-  )
+  ).map(sincronizarConPujasMock)
 
   if (categoryId) {
     visibles = visibles.filter((s) => Number(s.categoryId) === Number(categoryId))
@@ -447,6 +474,13 @@ const categoriasReal = () => pedir('GET', '/categories')
 // POST /auctions -> 201 { id, title, ..., status: 'PENDIENTE_REVISION' }
 const enviarReal = (datos) => pedir('POST', '/auctions', construirFormulario(datos))
 
+// Una misma solicitud puede cambiar de imagen mientras la página sigue abierta.
+export function imagenDeRevision(item) {
+  const url = item.imageUrl
+  if (!item.contentVersion || !url?.startsWith('/api/v1/auctions/')) return url
+  return url + (url.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(item.contentVersion)
+}
+
 // GET /auctions/mine -> 200 [...] (requiere sesión USER)
 const misSolicitudesReal = () => pedir('GET', '/auctions/mine')
 
@@ -459,8 +493,25 @@ async function editarYReenviarReal(id, datos) {
     startingPrice: Number(datos.startingPrice),
     durationHours: Number(datos.durationHours),
   }
-  const editada = await pedir('PATCH', `/auctions/${id}`, payload)
-  return pedir('POST', `/auctions/${id}/resubmit?contentVersion=${encodeURIComponent(editada.contentVersion)}`)
+  payload.contentVersion = datos.contentVersion
+  let cuerpo = payload
+  if (datos.image) {
+    cuerpo = new FormData()
+    cuerpo.append('data', new Blob([JSON.stringify(payload)], { type: 'application/json' }))
+    cuerpo.append('image', datos.image)
+  }
+  const editada = await pedir('PATCH', `/auctions/${id}`, cuerpo)
+  try {
+    return await reenviarGuardada(id, editada.contentVersion)
+  } catch (error) {
+    error.guardada = editada
+    throw error
+  }
+}
+
+export function reenviarGuardada(id, version) {
+  const query = version == null ? '' : `?contentVersion=${encodeURIComponent(version)}`
+  return pedir('POST', `/auctions/${id}/resubmit${query}`)
 }
 
 // GET /admin/auctions/pending -> 200 [...] (requiere sesión ADMIN)
@@ -507,7 +558,7 @@ async function catalogoPublicoReal({ page = 1, size = 6, categoryId = '', status
 function sanitizarDetallePublico(item) {
   if (!item || (item.status !== 'ACTIVA' && item.status !== 'FINALIZADA')) {
     throw new ErrorApi(404, {
-      code: 'NOT_FOUND',
+      code: 'AUCTION_NOT_PUBLIC',
       message: 'La subasta no existe o aún no está disponible al público.',
     })
   }
@@ -528,7 +579,7 @@ async function detallePublicoMock(id) {
     MIS_SUBASTAS_MOCK.find((s) => s.id === numId) ||
     PENDIENTES_ADMIN_MOCK.find((s) => s.id === numId)
 
-  return sanitizarDetallePublico(encontrada)
+  return sanitizarDetallePublico(sincronizarConPujasMock(encontrada))
 }
 
 // GET /auctions/{id} -> 200 (público, solo ACTIVA o FINALIZADA)

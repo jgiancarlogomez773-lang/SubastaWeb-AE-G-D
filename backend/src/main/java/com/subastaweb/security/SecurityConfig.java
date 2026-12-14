@@ -30,7 +30,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  * USER o ADMIN ... el resto de /api/v1/** (logout, me, ...)
  * </pre>
  *
- * CSRF se desactiva porque la API es JSON/multipart con cookie SameSite=Lax y CORS restringido al frontend.
+ * El cliente obtiene el token de sesión antes de enviar JSON o multipart.
  */
 @Configuration
 public class SecurityConfig {
@@ -51,7 +51,7 @@ public class SecurityConfig {
                                             RestAuthenticationEntryPoint entryPoint,
                                             RestAccessDeniedHandler accessDeniedHandler) throws Exception {
         http
-                .csrf(AbstractHttpConfigurer::disable)
+                .csrf(Customizer.withDefaults())
                 .cors(Customizer.withDefaults())
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -65,6 +65,8 @@ public class SecurityConfig {
                         .accessDeniedHandler(accessDeniedHandler))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auctions/mine").hasRole("USER")
                         .requestMatchers(HttpMethod.GET, "/api/v1/categories").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auctions").permitAll()
@@ -78,6 +80,7 @@ public class SecurityConfig {
                                 .hasRole("USER")
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/auctions").hasRole("USER")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auctions/*/bids").hasRole("USER")
                         .requestMatchers("/api/v1/**").authenticated()
                         .anyRequest().denyAll());
         return http.build();
@@ -88,7 +91,7 @@ public class SecurityConfig {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(props.cors().allowedOrigins());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Content-Type", "Accept", "X-Request-Id"));
+        config.setAllowedHeaders(List.of("Content-Type", "Accept", "X-Request-Id", "X-CSRF-TOKEN"));
         config.setExposedHeaders(List.of("X-Request-Id"));
         config.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

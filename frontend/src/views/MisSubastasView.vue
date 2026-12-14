@@ -1,7 +1,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { obtenerMisSolicitudes, obtenerCategorias, editarYReenviarSolicitud } from '../services/subastas'
+import { obtenerMisSolicitudes, obtenerCategorias, editarYReenviarSolicitud, reenviarGuardada, imagenDeRevision } from '../services/subastas'
 import { validarSolicitud, DURACIONES } from '../services/validacionSolicitud'
 import { erroresDeServidor } from '../services/validacion'
 
@@ -95,6 +95,8 @@ function iniciarEdicion(item) {
 
   Object.assign(formEdicion, {
     ...originalEditando.value,
+    image: null,
+    contentVersion: item.contentVersion,
   })
 }
 
@@ -108,6 +110,7 @@ function cancelarEdicion() {
 function huboCambios() {
   if (!originalEditando.value) return false
   return (
+    !!formEdicion.image ||
     formEdicion.title.trim() !== originalEditando.value.title.trim() ||
     formEdicion.description.trim() !== originalEditando.value.description.trim() ||
     Number(formEdicion.categoryId) !== Number(originalEditando.value.categoryId) ||
@@ -122,14 +125,18 @@ async function guardarYReenviar(id) {
   erroresEdicion.value = validarSolicitud(formEdicion, { imagenOpcional: true })
   if (Object.keys(erroresEdicion.value).length) return
 
-  if (!huboCambios()) {
+  const item = solicitudes.value.find(s => s.id === id)
+  const soloReenvio = !huboCambios() && item?.canResubmit
+  if (!huboCambios() && !soloReenvio) {
     errorEdicionGeneral.value = 'Haz al menos un cambio antes de reenviar tu solicitud.'
     return
   }
 
   guardandoEdicion.value = true
   try {
-    const actualizada = await editarYReenviarSolicitud(id, { ...formEdicion })
+    const actualizada = soloReenvio
+      ? await reenviarGuardada(id, item.contentVersion)
+      : await editarYReenviarSolicitud(id, { ...formEdicion })
     const idx = solicitudes.value.findIndex((s) => s.id === id)
     if (idx !== -1) {
       solicitudes.value[idx] = { ...solicitudes.value[idx], ...actualizada }
@@ -137,7 +144,11 @@ async function guardarYReenviar(id) {
     avisoExito.value = `«${actualizada.title}» fue corregida y reenviada a revisión (Ronda ${actualizada.reviewRound || 2}).`
     cancelarEdicion()
   } catch (e) {
-    if (e.status === 422) {
+    if (e.guardada?.canResubmit && item) {
+      Object.assign(item, e.guardada, { rejectionReason: item.rejectionReason })
+      iniciarEdicion(item)
+      errorEdicionGeneral.value = 'Se guardaron los cambios. No se confirmó el reenvío. Revisa el estado antes de intentarlo de nuevo.'
+    } else if (e.status === 422) {
       erroresEdicion.value = erroresDeServidor(e.details)
       if (!Object.keys(erroresEdicion.value).length) errorEdicionGeneral.value = e.message
     } else if (e.status === 409) {
@@ -164,7 +175,7 @@ async function cargarDatos() {
     categorias.value = Array.isArray(cats) ? cats : []
   } catch (e) {
     if (e.status === 403) {
-      error.value = 'No tienes permiso para acceder a esta sección.'
+      error.value = 'No tienes permiso para ver esta página.'
     } else if (e.status !== 401) {
       error.value = 'No pudimos cargar tus subastas. Revisa tu conexión e inténtalo de nuevo.'
     }
@@ -231,7 +242,7 @@ onMounted(cargarDatos)
     </div>
 
     <div v-else-if="cargando" class="estado-caja" role="status">
-      <p>Cargando…</p>
+        <p>Cargando tus subastas…</p>
     </div>
 
     <div v-else-if="!solicitudes.length" class="estado-caja">
@@ -250,7 +261,7 @@ onMounted(cargarDatos)
       <li v-for="item in solicitudesFiltradas" :key="item.id" class="tarjeta">
         <div class="tarjeta-cuerpo">
           <div class="miniatura" aria-hidden="true">
-            <img v-if="item.imageUrl" @error="item.imageUrl = null" :src="item.imageUrl" :alt="item.title" />
+            <img :key="item.contentVersion" v-if="item.imageUrl" @error="item.imageUrl = null" :src="imagenDeRevision(item)" :alt="item.title" />
             <svg v-else width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <rect x="3" y="3" width="18" height="18" rx="3" />
               <circle cx="8.5" cy="8.5" r="1.5" />
@@ -299,7 +310,7 @@ onMounted(cargarDatos)
 
           <div v-if="editandoId !== item.id" class="acciones-tarjeta">
             <button type="button" class="btn-primario" @click="iniciarEdicion(item)">
-              Editar y reenviar
+              {{ item.canResubmit ? 'Revisar cambios guardados y reenviar' : 'Editar y reenviar' }}
             </button>
           </div>
 
@@ -311,6 +322,7 @@ onMounted(cargarDatos)
             @submit.prevent="guardarYReenviar(item.id)"
           >
             <h3>Corregir y reenviar solicitud</h3>
+            <p v-if="item.canResubmit" class="nota-suave">Hay cambios guardados. Puedes reenviarlos sin editar de nuevo.</p>
 
             <p v-if="errorEdicionGeneral || Object.keys(erroresEdicion).length" class="error-inline" role="alert">
               {{ errorEdicionGeneral || 'Revisa los campos marcados e inténtalo de nuevo.' }}
@@ -380,14 +392,26 @@ onMounted(cargarDatos)
               </div>
             </div>
 
-            <p class="nota-suave">La imagen original se conserva al corregir la solicitud.</p>
+            <label :for="`edit-image-${item.id}`">Sustituir imagen (opcional)</label>
+            <p id="ayuda-imagen" class="nota-suave">JPG, PNG o WebP de hasta 3 MB. Si no eliges otra, se conserva la imagen actual.</p>
+            <input
+              :id="`edit-image-${item.id}`"
+              :key="item.contentVersion"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              :disabled="guardandoEdicion"
+              :aria-invalid="!!erroresEdicion.image"
+              :aria-describedby="erroresEdicion.image ? 'ayuda-imagen error-imagen' : 'ayuda-imagen'"
+              @change="formEdicion.image = $event.target.files[0] || null"
+            />
+            <small id="error-imagen" v-if="erroresEdicion.image" class="campo-error">{{ erroresEdicion.image }}</small>
 
             <div class="acciones-tarjeta">
               <button type="button" class="btn-secundario" :disabled="guardandoEdicion" @click="cancelarEdicion">
                 Cancelar
               </button>
               <button type="submit" class="btn-primario" :disabled="guardandoEdicion">
-                {{ guardandoEdicion ? 'Reenviando…' : 'Guardar y reenviar' }}
+                {{ guardandoEdicion ? 'Reenviando…' : (item.canResubmit && !huboCambios() ? 'Reenviar cambios guardados' : 'Guardar y reenviar') }}
               </button>
             </div>
           </form>
@@ -588,6 +612,11 @@ onMounted(cargarDatos)
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
+}
+
+.form-edicion input[type="file"]:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
 }
 
 .form-edicion h3 {
