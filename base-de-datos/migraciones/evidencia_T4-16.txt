@@ -1,0 +1,62 @@
+EVIDENCIA T4-16 - Auditar integridad winner y fechas
+Responsable: Tolo-33 (D08/D09)
+Fecha: 2026-12-13 19:49 -05
+Motor: PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu
+Codigo: main @ 32316f4 (migraciones V1 a V6 sin cambios)
+
+Prerrequisitos revisados: T4-15 (este PR) y T4-09 (PR #121: GET /auctions/{id}/result usa winning_bid_id guardado por el cierre,
+responde 409 si la subasta no esta FINALIZADA y solo expone alias 'Postor N' e importe).
+
+=== 1. auditoria_integridad_T4-16.sql sobre la base de demo ===
+
+=== Checklist T4-16 ===
+ n  | severidad |                               control                                | inconsistencias | estado 
+----+-----------+----------------------------------------------------------------------+-----------------+--------
+  1 | P0        | El ganador pertenece a la misma subasta                              |               0 | OK
+  2 | P0        | El ganador es la mejor oferta (mayor importe; empate: la primera)    |               0 | OK
+  3 | P0        | FINALIZADA con ofertas pero sin ganador                              |               0 | OK
+  4 | P0        | Ganador en una subasta que no esta FINALIZADA (ganador anticipado)   |               0 | OK
+  5 | P0        | Ofertas en o despues de ends_at (pujas tardias)                      |               0 | OK
+  6 | P0        | Ofertas antes de que la subasta empezara (starts_at)                 |               0 | OK
+  7 | P0        | Ofertas en subastas nunca aprobadas                                  |               0 | OK
+  8 | P0        | Ofertas del propio vendedor                                          |               0 | OK
+  9 | P0        | Ofertas que no superan a la anterior por el incremento minimo        |               0 | OK
+ 10 | P0        | FINALIZADA sin closed_at o cerrada antes de ends_at                  |               0 | OK
+ 11 | P0        | ACTIVA o FINALIZADA sin fechas de aprobacion completas               |               0 | OK
+ 12 | P1        | ends_at distinto de starts_at + duration_hours                       |               0 | OK
+ 13 | P1        | ACTIVA vencida hace mas de 5 minutos sin cerrar (job atrasado)       |               0 | OK
+ 14 | P0        | FINALIZADA sin exactamente un evento FINALIZADA (job no idempotente) |               0 | OK
+ 15 | P0        | Evento FINALIZADA en una subasta que no esta FINALIZADA              |               0 | OK
+ 16 | P1        | Subasta aprobada sin decision APROBAR en moderation_reviews          |               0 | OK
+ 17 | P1        | Rondas de revision mayores a la ronda actual de la subasta           |               0 | OK
+ 18 | P0        | Triggers de proteccion faltantes o desactivados (4 esperados)        |               0 | OK
+ 19 | P0        | Restricciones de ganador y fechas faltantes (5 esperadas)            |               0 | OK
+ 20 | P0        | Migraciones V1 a V6 aplicadas con exito en flyway_schema_history     |               0 | OK
+(20 rows)
+
+=== Datos auditados ===
+ subastas | finalizadas | con_ganador | sin_ofertas | ofertas 
+----------+-------------+-------------+-------------+---------
+        6 |           2 |           1 |           1 |       5
+(1 row)
+
+=== Resultado ===
+                                     resultado                                      
+------------------------------------------------------------------------------------
+ T4-16: P0 con 0 inconsistencias (16 controles); P1 con 0 (4 controles) -> APROBADO
+(1 row)
+
+
+=== 2. Control positivo: datos danados a proposito (transaccion con ROLLBACK) ===
+Datos dañados a proposito. La auditoria debe marcar los controles 2, 5, 9, 14 y 18:
+  2 | P0        | El ganador es la mejor oferta (mayor importe; empate: la primera)    |               1 | REVISAR
+  5 | P0        | Ofertas en o despues de ends_at (pujas tardias)                      |               1 | REVISAR
+  9 | P0        | Ofertas que no superan a la anterior por el incremento minimo        |               1 | REVISAR
+ 14 | P0        | FINALIZADA sin exactamente un evento FINALIZADA (job no idempotente) |               1 | REVISAR
+ 18 | P0        | Triggers de proteccion faltantes o desactivados (4 esperados)        |               2 | REVISAR
+=== Datos auditados ===
+ T4-16: P0 con 6 inconsistencias (16 controles); P1 con 0 (4 controles) -> NO APROBADO
+ROLLBACK: la base quedo exactamente como estaba.
+
+=== 3. Auditoria otra vez despues del ROLLBACK ===
+ T4-16: P0 con 0 inconsistencias (16 controles); P1 con 0 (4 controles) -> APROBADO
