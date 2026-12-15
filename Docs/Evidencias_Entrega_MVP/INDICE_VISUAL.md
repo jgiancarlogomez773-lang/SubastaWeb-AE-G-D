@@ -370,3 +370,7 @@ integridad de datos ni la aceptacion formal de Producto.
 
 La revision visual de privacidad de E061, E064, E066 y E120
 no encontro credenciales visibles ni datos personales reales.
+
+## Evidencias complementarias moviles
+
+Consultar [24 capturas del recorrido P0 movil](movil/README.md).

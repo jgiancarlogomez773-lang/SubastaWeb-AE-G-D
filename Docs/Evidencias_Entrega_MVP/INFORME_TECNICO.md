@@ -111,3 +111,27 @@ como cobertura unica del producto.
 
 Pendiente: integracion remota, publicacion en issues,
 validacion de Producto y cierre formal.
+
+
+## Certificacion complementaria movil - pasos 288.10 y 288.10.1
+
+Sobre el contenido integrado mediante PR #139 se completo
+el recorrido P0 a 360 x 800 px:
+
+- Recorrido integral: 15/15.
+- Vencimiento y cierre automatico: 6/6.
+- Total complementario: 21/21.
+- 24 capturas revisadas visualmente y verificadas por SHA256.
+
+El intento integral inicial fallo por un selector de prueba
+que localizaba un elemento oculto. El reintento corrigio
+exclusivamente ese selector.
+
+El recorrido integral y el vencimiento utilizaron subastas
+ficticias distintas (14 y 13 respectivamente).
+
+Consultar [evidencias moviles](movil/README.md) y
+[resultados normalizados](movil/resultados-movil.csv).
+
+Esta certificacion complementa las pruebas anteriores y
+no constituye una firma formal de aceptacion.
