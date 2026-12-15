@@ -45,3 +45,38 @@ firmas a terceros ni se modifican retrospectivamente sus fechas.
 
 La cobertura indicada por suite no constituye por si sola una
 verificacion individual de cada criterio contractual.
+## Actualización de formalización — 15/12/2026
+
+- [Aceptación funcional definitiva de Producto](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7742004714).
+- PR #139: integración funcional del MVP.
+- PR #140: evidencias móviles y estabilización.
+- 100 capturas consolidadas, sin duplicados exactos en el conjunto publicado.
+- 24 capturas móviles distribuidas en T4-04 y 39 tarjetas adicionales.
+- 44 casillas técnicas reconciliadas en 17 tareas.
+- 72 tareas técnicas cerradas; 71 con todas sus casillas marcadas.
+- T4-15 conserva pendiente la verificación del prerrequisito G4-03.
+
+La aceptación funcional de Producto ya no está pendiente. Permanecen diferenciadas la formalización de firmas, la ratificación de SM-01, la revisión académica externa y el cierre administrativo.
+
+Los contratos conservan sus criterios originales y sus tablas de firmas. Las notas de reconciliación no modifican fechas históricas ni sustituyen aprobaciones individuales.
+
+## Antecedentes de gestión y diseño
+
+### Sprint 1
+
+- [G1-01: evidencia original de PO-01](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/1#issuecomment-7071005359).
+- [T1-01: solicitud histórica de validación visual](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/13#issuecomment-7257153196).
+
+### Sprint 2
+
+- [G2-01: acta de moderación](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/4#issuecomment-7621835962).
+- [T2-01: observaciones originales de PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/31#issuecomment-7657680336).
+- [T2-02: observaciones originales de PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/32#issuecomment-7657707846).
+
+La regresión posterior acredita funcionalidades de registro, navegación móvil, moderación, confirmaciones, edición, reenvío, catálogo y privacidad.
+
+La decisión vigente sobre acceso público a solicitudes privadas es 404. Las observaciones históricas no sustituyen las decisiones posteriores de Producto.
+
+La aceptación funcional definitiva registrada en #133 y las evidencias consolidadas se refieren al producto implementado. No se presentan como aprobación retrospectiva de cada prototipo original ni como acreditación individual de todas las observaciones de diseño.
+
+Se conservan los antecedentes y estados históricos de las tarjetas. No se atribuyen comunicaciones, firmas ni revisiones independientes que no estén acreditadas.

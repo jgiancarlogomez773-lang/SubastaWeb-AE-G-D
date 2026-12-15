@@ -139,3 +139,33 @@
 | 13/12/2026 | Códigos estables completados con los que ya usa la API (`INVALID_CREDENTIALS`, `EMAIL_ALREADY_REGISTERED`, `AUCTION_CONFLICT`, `MODERATION_CONFLICT`, `VALIDATION_ERROR`). | PO-01 |
 | 13/12/2026 | Se documenta la respuesta paginada del historial de pujas, con `placedAt`. | PO-01 |
 | 14/12/2026 | EN-12 y E16 aceptados bajo D09. [Certificación local](../Docs/10_Actas/Certificacion_Tecnica_273_MVP.md). | [D09 · PO-02, 14/12/2026](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7695306970) |
+
+## 11. Reconciliación técnica y aceptación funcional del MVP — 15/12/2026
+
+La integración reconciliada de los Sprints 1 a 3 se incorporó mediante el PR #137. El alcance funcional completo se integró mediante los PR #138 y #139. El PR #140 consolidó las evidencias móviles y el plan de estabilización.
+
+Producto registró la [aceptación definitiva del alcance funcional](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7742004714), conforme a las [facultades autorizadas a PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7686572124). El registro fue realizado por Dan con autorización expresa de PO-02.
+
+Evidencia consolidada:
+
+- [Informe técnico](../Docs/Evidencias_Entrega_MVP/INFORME_TECNICO.md).
+- [Resultados de backend](../Docs/Evidencias_Entrega_MVP/backend-resultados.csv).
+- [Índice visual](../Docs/Evidencias_Entrega_MVP/INDICE_VISUAL.md).
+- [Validación móvil](../Docs/Evidencias_Entrega_MVP/movil/README.md).
+- [Trazabilidad contractual](../Docs/Evidencias_Entrega_MVP/TRAZABILIDAD_CONTRATOS.md).
+
+La regresión consolidada registra 170/170 pruebas backend y 83/83 frontend. El recorrido móvil acredita 21/21 comprobaciones complementarias. No se presenta la suma de ejecuciones repetidas como cobertura única.
+
+La aceptación funcional de Producto no sustituye las firmas individuales de la sección 9. Se mantienen las casillas contractuales originales pendientes de formalización y las fechas históricas sin alteración.
+
+### Evidencia específica de S3
+
+HU-10 a HU-13 se contrastan con BidIntegrationTest, BidSessionIntegrationTest, AuctionClockIntegrationTest, AuctionClosingIntegrationTest y las pruebas PostgreSQL T3-17 y T3-18.
+
+La prueba de concurrencia HTTP con dos compradores acredita una respuesta 201, una respuesta 409 y una única nueva puja persistida.
+
+Las pruebas PostgreSQL de carga y cierre registran 100 y 30 transacciones ejecutadas, respectivamente, con verificaciones de integridad posteriores.
+
+El cierre real se acredita mediante un escenario complementario con vencimiento controlado. No se atribuye a esa preparación artificial una aprobación ADMIN real.
+
+S3-F09, EN-12 y el mensaje D03 se mantienen reconciliados conforme a D09. No se afirma idempotencia general de solicitudes de puja.

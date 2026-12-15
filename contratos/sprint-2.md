@@ -146,3 +146,33 @@ Solo una edición efectiva guardada incrementa la versión. Reenviar exige `cont
 | 13/12/2026 | Códigos estables completados con los que ya usa la API (`INVALID_CREDENTIALS`, `EMAIL_ALREADY_REGISTERED`, `AUCTION_CONFLICT`, `MODERATION_CONFLICT`, `VALIDATION_ERROR`). | PO-01 |
 | 13/12/2026 | Al moderar, `STALE_REVIEW` indica ronda o versión antigua; `MODERATION_CONFLICT`, solicitud que ya no está pendiente. | PO-01 |
 | 13/12/2026 | Se documentan `GET /auctions/{id}/image`, `contentVersion` en el reenvío y la respuesta paginada del catálogo. | PO-01 |
+
+## 11. Reconciliación técnica y aceptación funcional del MVP — 15/12/2026
+
+La integración reconciliada de los Sprints 1 a 3 se incorporó mediante el PR #137. El alcance funcional completo se integró mediante los PR #138 y #139. El PR #140 consolidó las evidencias móviles y el plan de estabilización.
+
+Producto registró la [aceptación definitiva del alcance funcional](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7742004714), conforme a las [facultades autorizadas a PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7686572124). El registro fue realizado por Dan con autorización expresa de PO-02.
+
+Evidencia consolidada:
+
+- [Informe técnico](../Docs/Evidencias_Entrega_MVP/INFORME_TECNICO.md).
+- [Resultados de backend](../Docs/Evidencias_Entrega_MVP/backend-resultados.csv).
+- [Índice visual](../Docs/Evidencias_Entrega_MVP/INDICE_VISUAL.md).
+- [Validación móvil](../Docs/Evidencias_Entrega_MVP/movil/README.md).
+- [Trazabilidad contractual](../Docs/Evidencias_Entrega_MVP/TRAZABILIDAD_CONTRATOS.md).
+
+La regresión consolidada registra 170/170 pruebas backend y 83/83 frontend. El recorrido móvil acredita 21/21 comprobaciones complementarias. No se presenta la suma de ejecuciones repetidas como cobertura única.
+
+La aceptación funcional de Producto no sustituye las firmas individuales de la sección 9. Se mantienen las casillas contractuales originales pendientes de formalización y las fechas históricas sin alteración.
+
+### Evidencia específica de S2
+
+HU-05 a HU-09 se contrastan con MyAuctionsIntegrationTest, AuctionIntegrationTest, AuthorizationIntegrationTest, AdminQueryIntegrationTest y CatalogIntegrationTest, además de T2-18 (#48).
+
+FL04 incluye la sustitución de imagen durante la edición de una solicitud rechazada mediante multipart. El recorrido real acredita el cambio de imagen, el incremento de versión, el reenvío y la segunda revisión.
+
+La ausencia de cambios efectivos no habilita el reenvío. Se preservan D04 y D06, incluido el riesgo residual cuando un consumidor omite contentVersion.
+
+S2-F08 se recupera y evalúa en la certificación técnica del paso 273 y en la regresión posterior. No se elimina su antecedente de auditoría.
+
+D05 conserva JPEG, PNG y WebP, una imagen por subasta, máximo 3.145.728 bytes, 16.384 píxeles por dimensión y 24.000.000 de píxeles de área.

@@ -70,3 +70,28 @@ Esta decision posterior sustituye la propuesta inicial de exclusiones en materia
 HU-14 mantiene prioridad P0. La inclusion de extras exige preservar las funcionalidades anteriores, seguridad, privacidad, integridad, contratos, pruebas y trazabilidad.
 
 La decision de alcance no constituye aceptacion definitiva del producto ni autorizacion automatica de merge.
+
+## Decisión definitiva de alcance — 15/12/2026
+
+Esta decisión posterior sustituye la propuesta histórica de aplazamiento de la sección 2.
+
+| Historia | Incluida | Fuera | Decisión vigente |
+| --- | --- | --- | --- |
+| HU-14 | [x] | [ ] | P0 funcional aceptado |
+| HU-15 | [x] | [ ] | Mis ofertas |
+| HU-16 | [x] | [ ] | Filtros de catálogo |
+| HU-17 | [x] | [ ] | Historial de moderación |
+| HU-18 | [x] | [ ] | Administración de usuarios |
+
+Fuentes: [autorización de PO-01](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7686572124), [decisión de inclusión](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7722473881) y [aceptación funcional definitiva](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7742004714).
+
+### Verificación técnica de liberación
+
+- [x] HU-14 acreditada con ganador, sin ofertas y ausencia de resultado anticipado.
+- [x] Recorrido P0 acreditado mediante escenarios complementarios.
+- [x] Sin bloqueantes P0 identificados en las regresiones ejecutadas.
+- [x] Alias público sin correo ni teléfono.
+- [x] Entorno de demostración, README y smoke test acreditados.
+- [ ] Firmas contractuales completas.
+
+Se conserva la aprobación histórica de PO-01. La aceptación funcional posterior de PO-02 no sustituye las firmas restantes ni acredita por sí sola la ratificación de SM-01.
