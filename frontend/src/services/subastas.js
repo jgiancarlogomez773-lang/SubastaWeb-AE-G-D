@@ -376,7 +376,15 @@ async function editarYReenviarMock(id, datos) {
     contentVersion: (actual.contentVersion || 1) + 1,
     createdAt: new Date().toISOString(),
   }
+  if (actual.rejectionReason) {
+    registrarDecisionMock(actual, 'RECHAZADA', actual.rejectionReason)
+  }
   MIS_SUBASTAS_MOCK[idx] = actualizada
+  for (let i = PENDIENTES_ADMIN_MOCK.length - 1; i >= 0; i--) {
+    if (Number(PENDIENTES_ADMIN_MOCK[i].id) === Number(id)) {
+      PENDIENTES_ADMIN_MOCK.splice(i, 1)
+    }
+  }
   PENDIENTES_ADMIN_MOCK.unshift({ ...actualizada, sellerName: 'Usuario Demo' })
   return actualizada
 }
@@ -384,6 +392,27 @@ async function editarYReenviarMock(id, datos) {
 async function pendientesAdminMock() {
   await pausa(250)
   return PENDIENTES_ADMIN_MOCK.filter((s) => s.status === 'PENDIENTE_REVISION')
+}
+
+function registrarDecisionMock(subasta, decision, reason = null) {
+  const id = Number(subasta.id)
+  const ronda = Number(subasta.reviewRound || 1)
+  const lista = HISTORIAL_MODERACION_MOCK[id] || []
+
+  if (!lista.some(r => Number(r.reviewRound) === ronda)) {
+    HISTORIAL_MODERACION_MOCK[id] = [
+      ...lista,
+      {
+        id: `h-${id}-${ronda}`,
+        reviewRound: ronda,
+        reviewedVersion: Number(subasta.contentVersion || 1),
+        decision,
+        reason,
+        moderatorName: 'Moderador Demo',
+        decidedAt: new Date().toISOString(),
+      },
+    ]
+  }
 }
 
 async function aprobarAdminMock(id) {
@@ -406,6 +435,7 @@ async function aprobarAdminMock(id) {
   actual.status = 'ACTIVA'
   actual.startsAt = ahora.toISOString()
   actual.endsAt = fin.toISOString()
+  registrarDecisionMock(actual, 'APROBADA')
 
   CATALOGO_PUBLICO_MOCK.unshift({
     ...actual,
@@ -450,6 +480,7 @@ async function rechazarAdminMock(id, reason) {
 
   actual.status = 'RECHAZADA'
   actual.rejectionReason = motivo
+  registrarDecisionMock(actual, 'RECHAZADA', motivo)
 
   const idxUser = MIS_SUBASTAS_MOCK.findIndex((s) => s.id === Number(id))
   if (idxUser !== -1) {
@@ -699,8 +730,7 @@ export async function consultarHistorialAdminPorId(id) {
       auctionId: subasta.id,
       title: subasta.title,
       status: subasta.status,
-      decisiones: [...(HISTORIAL_MODERACION_MOCK[subasta.id] || [])]
-        .sort((a, b) => b.reviewRound - a.reviewRound)
+      decisiones: await historialModeracionMock(subasta.id)
     }
   }
 
