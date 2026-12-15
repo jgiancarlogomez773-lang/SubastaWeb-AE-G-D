@@ -19,9 +19,9 @@
 **Tareas vinculadas:** T3-01, T3-03, T3-04, T3-09, T3-10, T3-15, T3-16, T3-17, T3-18.
 
 **Criterios de aceptación**
-- [ ] Dado ACTIVA ajena, cuando oferto mínimo válido, entonces se registra 201.
-- [ ] Dado el vendedor, cuando intenta ofertar, entonces se rechaza.
-- [ ] Dado dos ofertas simultáneas por debajo del nuevo mínimo, cuando compiten, entonces solo persiste la válida.
+- [x] Dado ACTIVA ajena, cuando oferto mínimo válido, entonces se registra 201.
+- [x] Dado el vendedor, cuando intenta ofertar, entonces se rechaza.
+- [x] Dado dos ofertas simultáneas por debajo del nuevo mínimo, cuando compiten, entonces solo persiste la válida.
 
 **Mensajes de HU-10 · D03 y D08** ([#133, ratificación de PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7686711115)).
 
@@ -38,9 +38,9 @@
 **Tareas vinculadas:** T3-01, T3-05, T3-06, T3-11, T3-12.
 
 **Criterios de aceptación**
-- [ ] Dado subasta sin ofertas, cuando consulto precio actual, entonces se muestra precio inicial.
-- [ ] Dado ofertas aceptadas, cuando consulto historial, entonces veo precio líder y orden.
-- [ ] Dado visitante, cuando consulta pujas, entonces no recibe datos personales.
+- [x] Dado subasta sin ofertas, cuando consulto precio actual, entonces se muestra precio inicial.
+- [x] Dado ofertas aceptadas, cuando consulto historial, entonces veo precio líder y orden.
+- [x] Dado visitante, cuando consulta pujas, entonces no recibe datos personales.
 
 ### HU-12 — Temporizador
 **Historia:** Como participante, quiero saber cuánto tiempo queda.  
@@ -48,9 +48,9 @@
 **Tareas vinculadas:** T3-01, T3-02, T3-07, T3-08, T3-13.
 
 **Criterios de aceptación**
-- [ ] Dado ACTIVA, cuando carga detalle, entonces se muestra contador basado en ends_at y server_time.
-- [ ] Dado vencimiento, cuando transcurre el tiempo, entonces el contador llega a cero.
-- [ ] Dado reloj local adulterado, cuando intento pujar después de ends_at, entonces el servidor rechaza.
+- [x] Dado ACTIVA, cuando carga detalle, entonces se muestra contador basado en ends_at y server_time.
+- [x] Dado vencimiento, cuando transcurre el tiempo, entonces el contador llega a cero.
+- [x] Dado reloj local adulterado, cuando intento pujar después de ends_at, entonces el servidor rechaza.
 
 ### HU-13 — Cierre y ganador interno
 **Historia:** Como sistema, quiero finalizar vencidas y guardar ganador o nulo.  
@@ -58,9 +58,9 @@
 **Tareas vinculadas:** T3-02, T3-08, T3-14, T3-15, T3-18.
 
 **Criterios de aceptación**
-- [ ] Dado una ACTIVA vencida, cuando corre el trabajo de cierre, entonces pasa a FINALIZADA.
-- [ ] Dado 0 pujas, cuando cierra, entonces winner_bid_id queda NULL.
-- [ ] Dado doble ejecución del trabajo, cuando vuelve a cerrar, entonces resultado permanece inalterado.
+- [x] Dado una ACTIVA vencida, cuando corre el trabajo de cierre, entonces pasa a FINALIZADA.
+- [x] Dado 0 pujas, cuando cierra, entonces winner_bid_id queda NULL.
+- [x] Dado doble ejecución del trabajo, cuando vuelve a cerrar, entonces resultado permanece inalterado.
 
 ## 3. Endpoints del sprint
 
@@ -126,11 +126,11 @@
 
 | Rol | Responsable | Fecha | Aceptado |
 | --- | --- | --- | --- |
-| Product Owner | PO-01 | | [ ] |
-| Scrum Master | SM-01 | | [ ] |
-| Backend | | | [ ] |
-| Frontend | | | [ ] |
-| Base de datos | | | [ ] |
+| Product Owner | PO-02 (delegación de PO-01) — [@Joseber32](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744096757) | 15/12/2026 | [x] |
+| Scrum Master | SM-01 — [@eljefewichi23-sketch](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744272921) | 15/12/2026 | [x] |
+| Backend | D06 — [@DanBan1919](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744224188) | 15/12/2026 | [x] |
+| Frontend | D04 — [@MariA-00001](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7746088086) | 15/12/2026 | [x] |
+| Base de datos | D08/D09 — [@Tolo-33](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744861014) | 15/12/2026 | [x] |
 
 ## 10. Cambios aprobados
 
@@ -156,7 +156,7 @@ Evidencia consolidada:
 
 La regresión consolidada registra 170/170 pruebas backend y 83/83 frontend. El recorrido móvil acredita 21/21 comprobaciones complementarias. No se presenta la suma de ejecuciones repetidas como cobertura única.
 
-La aceptación funcional de Producto no sustituye las firmas individuales de la sección 9. Se mantienen las casillas contractuales originales pendientes de formalización y las fechas históricas sin alteración.
+La aceptación funcional de Producto se complementa con las cinco ratificaciones contractuales registradas en la sección 9, correspondientes al 15/12/2026. Las fechas históricas del sprint permanecen sin alteración.
 
 ### Evidencia específica de S3
 
@@ -169,3 +169,29 @@ Las pruebas PostgreSQL de carga y cierre registran 100 y 30 transacciones ejecut
 El cierre real se acredita mediante un escenario complementario con vencimiento controlado. No se atribuye a esa preparación artificial una aprobación ADMIN real.
 
 S3-F09, EN-12 y el mensaje D03 se mantienen reconciliados conforme a D09. No se afirma idempotencia general de solicitudes de puja.
+
+### Ratificación contractual de los responsables — 15/12/2026
+
+Las cinco aceptaciones de la sección 9 se registran mediante los comentarios individuales del issue #133. Cada responsable autorizó expresamente su incorporación a los cuatro contratos.
+
+Producto ratifica mediante PO-02, conforme a la [delegación vigente de PO-01](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7686572124). El registro del comentario de PO-02 fue realizado por Dan con autorización expresa. No se atribuye una firma personal a PO-01.
+
+| Responsable | Hora Colombia (UTC-5) | Evidencia |
+| --- | --- | --- |
+| PO-02 (delegación de PO-01) | 12:39:02 | [@Joseber32](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744096757) |
+| SM-01 | 12:45:15 | [@eljefewichi23-sketch](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744272921) |
+| D06 | 12:43:32 | [@DanBan1919](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744224188) |
+| D04 | 13:49:59 | [@MariA-00001](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7746088086) |
+| D08/D09 | 13:05:53 | [@Tolo-33](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744861014) |
+
+La ratificación es actual y no acredita firmas, reuniones ni demostraciones en fechas anteriores. La compatibilidad académica de la delegación queda sujeta a las reglas de evaluación aplicables.
+
+<!-- MVP-28847 -->
+
+### Estado de criterios contractuales — 15/12/2026
+
+- Criterios acreditados mediante la reconciliación técnica: 12/12.
+- Ratificaciones contractuales registradas: 5/5.
+- Se mantienen las fechas y los antecedentes históricos.
+- La acreditación se sustenta en las pruebas automatizadas, las comprobaciones API, PostgreSQL y navegador documentadas en la sección 11 y en la trazabilidad consolidada.
+- Las ratificaciones no sustituyen una demostración académica presencial ni acreditan reuniones históricas.

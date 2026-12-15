@@ -135,3 +135,68 @@ Consultar [evidencias moviles](movil/README.md) y
 
 Esta certificacion complementa las pruebas anteriores y
 no constituye una firma formal de aceptacion.
+
+
+<!-- MVP-28839 -->
+
+## Estado final de integración y gestión — 15/12/2026
+
+- PR #137: reconciliación funcional de S1 a S3.
+- PR #138: resultado final HU-14.
+- PR #139: integración del MVP completo.
+- PR #140: certificación móvil y estabilización.
+- PR #141: formalización documental y contractual.
+- 170/170 pruebas backend y 83/83 frontend.
+- 21/21 comprobaciones móviles complementarias.
+- 100 capturas consolidadas sin duplicados SHA-256.
+- 86/86 issues cerrados y tarjetas en Hecho.
+- Cuatro milestones cerrados.
+
+Fuentes:
+
+- [Aceptación funcional de Producto](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7742004714).
+- [Aceptación visual](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/70#issuecomment-7742050096).
+- [Ratificación de Scrum Master](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/12#issuecomment-7743678607).
+- [Tablero Scrum](https://github.com/users/jgiancarlogomez773-lang/projects/2).
+
+La integración, publicación de evidencias y reconciliación administrativa
+indicadas como pendientes en las notas anteriores ya se completaron.
+
+Se mantienen las limitaciones de las pruebas históricas, los escenarios
+complementarios de cierre, las firmas individuales pendientes y
+la demostración académica no acreditada.
+
+<!-- MVP-28847 -->
+
+## Formalización contractual — 15/12/2026
+
+Se registran las cinco ratificaciones individuales de los responsables en cada uno de los cuatro contratos: 20/20 registros de aceptación.
+
+- [Producto — PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744096757).
+- [Scrum Master — SM-01](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744272921).
+- [Backend — D06](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744224188).
+- [Frontend — D04](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7746088086).
+- [Base de datos / QA — D08/D09](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744861014).
+
+La aceptación de Producto corresponde a PO-02 en ejercicio de la delegación vigente. El comentario fue registrado por Dan con autorización expresa de PO-02.
+
+Los estados anteriores de firmas pendientes se conservan como antecedentes y quedan superados por esta actualización.
+
+La revisión técnica acredita los 51 criterios contractuales. La prueba HTTP directa de HU-06 del 15/12/2026 confirmó el rechazo de edición de una subasta ACTIVA mediante HTTP 409 AUCTION_CONFLICT y la conservación de 12/12 campos.
+
+La demostración académica formal y la compatibilidad académica de la delegación permanecen diferenciadas del cierre técnico y administrativo.
+
+<!-- MVP-28849 -->
+
+### Cierre de criterios contractuales — 15/12/2026
+
+- Sprint 1: 12/12.
+- Sprint 2: 15/15.
+- Sprint 3: 12/12.
+- Sprint 4: 12/12.
+- Total: 51/51 criterios acreditados.
+- Ratificaciones contractuales: 20/20.
+
+[Última evidencia dirigida de HU-06](hu06/README.md).
+
+La demostración académica formal y la compatibilidad académica de la delegación de Producto no se presentan como verificaciones ya realizadas.
