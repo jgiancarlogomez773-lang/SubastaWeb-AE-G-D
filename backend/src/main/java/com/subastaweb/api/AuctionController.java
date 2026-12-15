@@ -51,8 +51,11 @@ public class AuctionController {
     /** T2-13: catálogo público paginado (solo ACTIVA y FINALIZADA). */
     @GetMapping
     public PageResponse<PublicAuctionSummary> list(@RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "12") int size) {
-        Page<Auction> result = catalogService.listPublic(page, size);
+            @RequestParam(defaultValue = "12") int size,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) String status) {
+        Page<Auction> result = catalogService.listPublic(page, size, q, categoryId, status);
         List<PublicAuctionSummary> items = result.getContent().stream().map(PublicAuctionSummary::from).toList();
         return PageResponse.of(result, items);
     }

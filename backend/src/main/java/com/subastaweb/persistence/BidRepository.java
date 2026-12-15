@@ -12,6 +12,21 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface BidRepository extends JpaRepository<Bid, Long> {
 
+    /** T4-11: historial exclusivo del postor autenticado. */
+    @Query("""
+            select b, a
+            from Bid b, Auction a
+            where b.auctionId = a.id
+              and b.bidderId = :bidderId
+              and a.status in :statuses
+              and b.placedAt < a.endsAt
+            order by b.placedAt desc, b.id desc
+            """)
+    List<Object[]> findOwnPublicBids(
+            @Param("bidderId") Long bidderId,
+            @Param("statuses")
+            java.util.Collection<com.subastaweb.domain.AuctionStatus> statuses);
+
     /**
      * T3-14: oferta ganadora = la de mayor importe; en empate gana la más antigua
      * (y luego el id menor),
