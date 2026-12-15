@@ -147,19 +147,28 @@ public class AuctionCatalogService {
                     "La subasta sigue activa; todavía no hay resultado.");
         }
 
+        long total = bids.countByAuctionIdAndPlacedAtBefore(id, auction.getEndsAt());
+        Long winnerId = auction.getWinningBidId();
         AuctionResultResponse.Winner winner = null;
-        if (auction.getWinningBidId() != null) {
-            Bid bid = bids.findById(auction.getWinningBidId()).orElseThrow();
-            winner = new AuctionResultResponse.Winner(
-                    publicAliases(auction).get(bid.getBidderId()), bid.getAmount());
+        if (winnerId == null) {
+            if (total != 0) {
+                throw inconsistentResult();
+            }
+        } else {
+            Bid bid = bids.findById(winnerId)
+                    .filter(b -> id.equals(b.getAuctionId()) && b.getPlacedAt().isBefore(auction.getEndsAt()))
+                    .orElseThrow(AuctionCatalogService::inconsistentResult);
+            String alias = publicAliases(auction).get(bid.getBidderId());
+            if (alias == null) {
+                throw inconsistentResult();
+            }
+            winner = new AuctionResultResponse.Winner(alias, bid.getAmount());
         }
+        return new AuctionResultResponse(id, auction.getTitle(), auction.getStatus().name(), total, winner);
+    }
 
-        return new AuctionResultResponse(
-                auction.getId(),
-                auction.getTitle(),
-                auction.getStatus().name(),
-                bids.countByAuctionIdAndPlacedAtBefore(id, auction.getEndsAt()),
-                winner);
+    private static DomainException inconsistentResult() {
+        return new DomainException(ErrorCode.INTERNAL_ERROR, "No se pudo verificar el resultado.");
     }
 
     /** RN-16: alias públicos, numerando a los postores según su primera oferta. */

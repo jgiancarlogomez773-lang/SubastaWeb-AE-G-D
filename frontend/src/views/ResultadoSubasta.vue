@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { usarMock } from '../services/auth'
 import { obtenerDetallePublico } from '../services/subastas'
@@ -91,23 +91,29 @@ async function obtenerResultadoReal(idSubasta) {
   return resp.json()
 }
 
+let generacion = 0
+
 async function cargar() {
+  const turno = ++generacion
   cargando.value = true
   error.value = ''
   resultado.value = null
 
   try {
-    resultado.value = usarMock
+    const respuesta = usarMock
       ? await obtenerResultadoMock(props.id)
       : await obtenerResultadoReal(props.id)
+    if (turno === generacion) resultado.value = respuesta
   } catch (e) {
+    if (turno !== generacion) return
     error.value = e?.message || 'No pudimos cargar el resultado.'
   } finally {
-    cargando.value = false
+    if (turno === generacion) cargando.value = false
   }
 }
 
 watch(() => props.id, cargar, { immediate: true })
+onBeforeUnmount(() => { generacion++ })
 </script>
 
 <template>
@@ -129,15 +135,16 @@ watch(() => props.id, cargar, { immediate: true })
 
     <div v-else-if="resultado?.activa" class="estado-caja" data-testid="activa">
       <h1>{{ resultado.titulo || 'Resultado de subasta' }}</h1>
-      <p>Esta subasta sigue activa.</p>
-      <p class="detalle">El resultado se publicará cuando termine.</p>
+      <p>El resultado aún no está disponible.</p>
+      <p class="detalle">Si el plazo ya terminó, falta confirmar el cierre de la subasta.</p>
       <div class="acciones">
+        <button type="button" class="btn-primario" @click="cargar">Comprobar resultado</button>
         <button
           type="button"
           class="btn-primario"
           @click="router.push({ name: 'detalle-subasta', params: { id: props.id } })"
         >
-          Ir a la puja
+          Ver detalle
         </button>
       </div>
     </div>

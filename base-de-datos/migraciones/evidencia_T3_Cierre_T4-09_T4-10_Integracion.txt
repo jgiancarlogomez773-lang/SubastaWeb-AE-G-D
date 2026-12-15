@@ -1,0 +1,188 @@
+SubastaWeb | Cierre T3-14, resultado público T4-09 y estabilización T4-10
+13 de diciembre de 2026 | integracion/recuperacion-sprint-3 | HEAD 8b846b9
+Base del backend 76c1327. Cambios locales sin commit.
+
+PROCEDENCIA Y CONTRATO
+Se revisaron contratos/sprint-3.md (HU-13, RN-10 a RN-14), contratos/sprint-4.md
+(HU-14, RN-13, RN-16, GET /result), TRD v4 y plan vigente T4-09/T4-10.
+Yeison gallardo propuso en d9b8b8e la ruta, el DTO de resultado, resultMessage,
+la distinción con/sin pujas y pruebas de anonimización. Se recuperaron esas ideas
+sin importar el commit completo. Los conflictos pendientes de la base 56cb797
+eran anteriores a su aporte. La versión publicada consultaba el máximo y usaba
+un alias con ID estable. La integración lee winningBidId y reutiliza el ordinal
+de la primera participación en esta subasta, compartido con T3-12.
+Se revisó cambios-T4-09-resultado.patch con git apply --check. Se adaptaron los
+cinco archivos de producción. Los dos casos de prueba propuestos se desarrollaron
+en una clase independiente con siete pruebas y datos compatibles con V5/V6.
+
+GET /api/v1/auctions/{id}/result
+GET público con ID numérico. No requiere sesión. La consulta de solo lectura
+usa visibilidad pública incluso si el solicitante es el vendedor.
+200 FINALIZADA con ganador: id y titulo de subasta, estado, totalPujas,
+ganador con solo alias e importe, resultMessage "Ganador asignado".
+200 FINALIZADA sin ofertas: totalPujas 0, ganador null, resultMessage "Sin ofertas".
+409 ACTIVA: AUCTION_CONFLICT, sin ganador, incluso si ya hay un líder.
+404 PENDIENTE_REVISION, RECHAZADA o inexistente: AUCTION_NOT_PUBLIC y mismo mensaje.
+500 INTERNAL_ERROR si el cierre presenta ofertas válidas pero no hay referencia
+ganadora, o si la referencia no corresponde a una oferta válida de esa subasta.
+No se reconstruye un ganador ni se exponen identificadores internos del postor.
+El recuento, los alias y la selección durante el cierre excluyen placed_at >= ends_at.
+
+COMPATIBILIDAD
+El contrato S4 especifica semántica y códigos pero no fija el JSON completo del 200.
+ResultadoSubasta.vue presupone id, titulo, estado, totalPujas y ganador {alias, importe}
+o null. Esos campos sustituyen los nombres planos de la propuesta d9b8b8e.
+Se conserva resultMessage como campo adicional para indicar explícitamente Sin ofertas.
+La vista acepta 409 como activa y 404 como no disponible. El router pasa id mediante
+props en /subastas/:id/resultado. Se verificó el código de la vista y la forma JSON
+con MockMvc. No se modificó el frontend. La fase inicial de validación automatizada
+no incluyó pruebas visuales en navegador. La validación manual posterior se
+documenta en la sección del 13/12/2026.
+La vista solo lee al montarse. Si ya estaba abierta en 409, hay que recargarla.
+Hasta que el job confirme FINALIZADA puede seguir habiendo 409 después de ends_at.
+En ese intervalo el servicio de pujas ya rechaza ofertas tardías.
+
+CIERRE Y SEGURIDAD
+AuctionClosingJob usa Instant.now() del servidor y se ejecuta cada 30000 ms
+de retardo fijo por defecto. AuctionClosingService vuelve a validar ACTIVA y
+endsAt <= now bajo el mismo bloqueo pesimista de fila que BidService. Una
+transacción por subasta persiste estado, fecha, winningBidId o NULL y evento.
+El orden es amount DESC, placedAt ASC, id ASC. La reejecución no duplica eventos.
+No fue necesario modificar job, servicio de cierre, servicio de pujas ni V1-V6.
+La configuración de seguridad solo amplía el permiso GET para la ruta de resultado.
+Se conservan el esquema de error con requestId y las rutas protegidas del MVP.
+
+PRUEBAS REALES
+Maven offline, Java 17, perfil test, sin dependencias nuevas.
+1. Suite completa, H2 en memoria y pruebas unitarias, mvn -o test.
+   Tests run: 126, Failures: 0, Errors: 0, Skipped: 0
+   BUILD SUCCESS | 37.700 s | backend/target/h2-31ddf57bf0974e9a9542cb5b8f8821e5.log
+   119 pruebas anteriores y 7 nuevas. Incluye las regresiones de autorización,
+   autenticación, moderación, catálogo, reenvío, reloj, pujas y cierre.
+2. PostgreSQL 16.16 en clúster nuevo 7e7c11a9c6214abbacc2201866bd11ea.
+   127.0.0.1:63131, SCRAM, secreto efímero, Flyway V1-V6 desde vacío, Hibernate validate.
+   mvn -o test -Dtest=AuctionResultIntegrationTest,BidIntegrationTest,BidTriggerPostgresIT
+   con bids.test.url apuntando exclusivamente a esa instancia y driver PostgreSQL.
+   AuctionResultIntegrationTest 7, BidIntegrationTest 12, BidTriggerPostgresIT 6.
+   Tests run: 25, Failures: 0, Errors: 0, Skipped: 0
+   BUILD SUCCESS | 22.170 s | backend/target/pg-7e7c11a9c6214abbacc2201866bd11ea.log
+   Se probaron también oferta tardía, expiración esperando el bloqueo, cierre frente
+   a puja vencida, importes concurrentes y rechazos reales del trigger V6.
+3. Los siete casos nuevos se ejecutaron en ambos motores con Spring Security real:
+   - Job programado a 150 ms en el contexto aislado. Dos pujas, ganador persistido,
+     Postor 2, importe 51000, alias igual al historial y JSON estricto sin datos extra.
+   - Job programado sin ofertas, ganador explícitamente nulo.
+   - ACTIVA antes y después de recibir puja, sin adelantar ganador.
+   - Privadas e inexistente indistinguibles.
+   - Dos cierres concurrentes con hora de prueba exactamente en el límite,
+     una sola transición y un evento.
+   - Oferta aceptada antes del plazo, transacción retenida hasta observar que el
+     job espera su bloqueo en el motor. Tras confirmar, el cierre incluye la oferta.
+   - Cierre inconsistente sin referencia ganadora, sin inventar ganador.
+4. Validación de los datos de demostración en otro clúster nuevo y desechable
+   a818b36e4fb043df86918a5520c849d2, 127.0.0.1:58674, SCRAM y V1-V6.
+   Tres usuarios sintéticos. El script produjo A con 2 ofertas y líder 65000,
+   B con 0 y C con 1 oferta de 60000. Se comprobó la preparación de datos,
+   sin arrancar el frontend ni esperar los vencimientos en esta segunda instancia.
+   Los IDs 1, 2 y 3 generados allí pertenecían a la base desechable vacía.
+   No se accedió a subastaweb_integracion ni se tocaron sus subastas.
+Se verificó la salida de las JVM de pruebas 4056 y 10480 y de los procesos PostgreSQL
+9652 y 11180. Ambos puertos temporales quedaron libres. Los directorios de datos
+quedaron apagados en TEMP. Los servicios previos en 8080 y 5173 permanecen activos.
+
+PROCEDIMIENTO MANUAL EN NAVEGADOR | SOLO BASE DESECHABLE
+1. Usar un clúster local de prueba, SCRAM y puerto libre exclusivo. Crear una base
+   nueva llamada subastaweb_demo_cierre. El script rechaza otras bases y exige
+   una conexión TCP por 127.0.0.1. No reutilizar el entorno de integración.
+2. En una terminal independiente con Java 17 y Maven, configurar DB_URL como
+   jdbc:postgresql://127.0.0.1:<puerto_temporal>/subastaweb_demo_cierre,
+   DB_USER y DB_PASSWORD del clúster desechable en el entorno temporal.
+   Usar STORAGE_DIR exclusivo y no heredar ADMIN_EMAIL ni ADMIN_PASSWORD.
+   Verificar que 18080 y 15173 estén libres. En backend ejecutar
+   mvn spring-boot:run "-Dspring-boot.run.arguments=--server.address=127.0.0.1 --server.port=18080 --app.closing.scheduling-enabled=true --app.closing.interval-ms=1000 --app.cors.allowed-origins=http://127.0.0.1:15173"
+   Verificar la URL de Flyway y las seis migraciones antes de crear datos.
+3. En otra terminal PowerShell desde frontend iniciar un Vite separado con proxy:
+   $env:VITE_USAR_MOCK='false'
+   node --input-type=module -e "import {createServer} from 'vite'; const s=await createServer({server:{host:'127.0.0.1',port:15173,strictPort:true,proxy:{'/api':{target:'http://127.0.0.1:18080',changeOrigin:true}}}}); await s.listen()"
+   Abrir http://127.0.0.1:15173 y registrar tres usuarios USER de prueba.
+4. Desde la raíz, usar psql con el usuario del clúster temporal. Sustituir los
+   marcadores por los valores temporales, sin poner contraseñas en la orden:
+   psql -X -h 127.0.0.1 -p <puerto_temporal> -U <usuario_temporal> -d subastaweb_demo_cierre -f base-de-datos/pruebas/demo_cierre_T4-09.sql
+   El script prepara exclusivamente lotes nuevos. Conservar los IDs que imprime.
+5. Abrir las tres rutas /subastas/<id>/resultado en ventanas privadas desde el
+   puerto 15173. En la pestaña Red verificar GET /api/v1/auctions/<id>/result.
+   Antes de vencer se espera 409. Recargar tras cada plazo y un ciclo del job.
+   A, 90 s: HTTP 200, FINALIZADA, Postor 2, 65000 COP, dos pujas. Comparar con
+   /api/v1/auctions/<id>/bids. B, 120 s: 200, Sin ofertas, ganador null.
+   C, 30 min: durante el control a los dos minutos debe seguir en 409 pese a su puja.
+   En /subastas/<id> comprobar contador a cero y bloqueo al vencer.
+6. Volver a cargar A y B. En la misma base de demostración verificar que no
+   cambien closed_at o winning_bid_id y solo haya un evento FINALIZADA por lote:
+   SELECT a.id, a.status, a.closed_at, a.winning_bid_id, count(e.id) AS cierres
+   FROM auctions a LEFT JOIN auction_status_events e
+     ON e.auction_id=a.id AND e.event_type='FINALIZADA'
+   WHERE a.title LIKE 'Demo cierre %' GROUP BY a.id ORDER BY a.id;
+   Finalizar únicamente las instancias creadas para esta demostración.
+
+LÍMITES
+El backend original no se actualizó. Posteriormente se ejecutó el código
+actualizado en el entorno aislado con backend 18080 y frontend 15173.
+La prueba PostgreSQL fue
+específica, no la suite histórica completa. Sin cambios T4-11 a T4-14, sin
+modificar evidencias anteriores ni el frontend de María. git diff --check sin
+errores, con avisos de conversión LF/CRLF en Windows.
+
+Validación manual del 13/12/2026 · Integración S3 y S4
+=======================================================
+Registro de las comprobaciones comunicadas por la persona que realizó la
+prueba en navegador, API y PostgreSQL. Complementa la ejecución anterior.
+Los horarios corresponden al 13/12/2026 en UTC-05. Los ID son locales a
+subastaweb_demo_cierre, en PostgreSQL 16.16 aislado con Flyway V1-V6.
+El frontend 15173 usó la API real del backend 18080 sin mocks. El planificador
+de cierre se ejecutó cada 30000 ms. Los plazos de A y B fueron de 5 y 7 minutos,
+distintos de los 90 y 120 segundos del procedimiento de referencia anterior.
+
+Navegador · T3-07 y T3-08
+Postor 2 se autenticó en el navegador. En el detalle se vio descender el
+temporizador, el estado cambió a Finalizada sin pulsar F5, el contador se
+detuvo en 00:00:00 y el formulario de pujas quedó bloqueado. La observación
+visual por sí sola no mide la sincronización con el reloj del servidor.
+
+Cierre y resultado público · T3-18 y T4-09
+Se consultó GET /api/v1/auctions/{id}/result sin autenticación. Las respuestas
+públicas no expusieron datos personales. Los identificadores de puja que
+siguen proceden de la comprobación de persistencia.
+
+A · ID 1 · Con ganador
+Venció a las 08:48:53.513018-05 y cerró a las 08:48:56.660677-05.
+Estado FINALIZADA. Dos pujas de 60000 y 65000 COP. Ganó Postor 2 con 65000 COP.
+winning_bid_id=3. Un único evento FINALIZADA. Resultado público HTTP 200.
+
+B · ID 2 · Sin ofertas
+Venció a las 08:50:53.513018-05 y cerró a las 08:50:56.750448-05.
+Estado FINALIZADA. Cero pujas. Un único evento FINALIZADA.
+Resultado público HTTP 200, «Sin ofertas» y ganador null.
+
+C · ID 3 · Control antes del vencimiento
+Vencimiento previsto a las 09:13:53.513018-05. Durante la comprobación seguía
+ACTIVA con una puja de 60000 COP, sin ganador anticipado ni eventos de cierre.
+Resultado público HTTP 409 AUCTION_CONFLICT. La interfaz indicó que el resultado
+se publicaría al terminar. El cierre posterior de C queda fuera de este registro.
+
+Seguridad e integridad · T3-18, T4-10 y T4-16
+Dos intentos autenticados de pujar 66000 COP en A tras el cierre recibieron
+HTTP 409. El código AUCTION_CLOSED se confirmó en el segundo intento.
+Tras ambos rechazos se conservaron el ganador, el
+historial y la auditoría. El total siguió en tres pujas entre A, B y C.
+En A y B la fecha de cada evento FINALIZADA coincidió con closed_at y el
+actor fue nulo. Ambos cierres fueron posteriores al vencimiento. En A el
+importe ganador coincidió con la mayor puja y en B no se asignó ganador.
+
+Alcance y observaciones pendientes
+Las subastas se sembraron directamente en PostgreSQL. Queda pendiente una
+prueba E2E completa de creación, moderación y pujas desde el navegador.
+La imagen genérica era esperada al faltar fotos. La descripción de la semilla
+mostró «ArtÃculo». La presentación del resultado era básica y, si esa pantalla
+ya estaba abierta antes del cierre, podía requerir actualización manual.
+El cambio automático observado corresponde a la vista de detalle.
+Este registro aporta evidencia parcial y no implica el cierre formal de tareas.
