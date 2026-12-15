@@ -19,9 +19,9 @@
 **Tareas vinculadas:** T1-01, T1-03, T1-04, T1-09, T1-15, T1-17, T1-18.
 
 **Criterios de aceptación**
-- [ ] Dado un correo nuevo, cuando envío datos válidos, entonces se registra USER y se devuelve 201.
-- [ ] Dado un correo ya registrado con distinto uso de mayúsculas, cuando registro, entonces el servicio responde 409.
-- [ ] Dado un alta pública, cuando intento asignarme ADMIN, entonces el servidor ignora el rol solicitado.
+- [x] Dado un correo nuevo, cuando envío datos válidos, entonces se registra USER y se devuelve 201.
+- [x] Dado un correo ya registrado con distinto uso de mayúsculas, cuando registro, entonces el servicio responde 409.
+- [x] Dado un alta pública, cuando intento asignarme ADMIN, entonces el servidor ignora el rol solicitado.
 
 ### HU-02 — Inicio y cierre de sesión
 **Historia:** Como usuario, quiero iniciar y cerrar sesión para acceder a mis funciones.  
@@ -29,9 +29,9 @@
 **Tareas vinculadas:** T1-01, T1-03, T1-05, T1-06, T1-10.
 
 **Criterios de aceptación**
-- [ ] Dado un USER válido, cuando inicia sesión, entonces puede abrir Mis subastas.
-- [ ] Dado una contraseña incorrecta, cuando inicia, entonces se devuelve 401.
-- [ ] Dado un usuario conectado, cuando cierra sesión, entonces el servidor invalida su acceso.
+- [x] Dado un USER válido, cuando inicia sesión, entonces puede abrir Mis subastas.
+- [x] Dado una contraseña incorrecta, cuando inicia, entonces se devuelve 401.
+- [x] Dado un usuario conectado, cuando cierra sesión, entonces el servidor invalida su acceso.
 
 ### HU-03 — Permisos por rol y propiedad
 **Historia:** Como usuario o administrador, quiero que cada acción respete mi rol y propiedad.  
@@ -39,9 +39,9 @@
 **Tareas vinculadas:** T1-02, T1-05, T1-06, T1-14.
 
 **Criterios de aceptación**
-- [ ] Dado USER, cuando invoca /admin, entonces obtiene 403.
-- [ ] Dado una sesión ausente, cuando consulta una ruta privada, entonces obtiene 401.
-- [ ] Dado un recurso de otro vendedor, cuando intenta editarlo, entonces se deniega sin revelar datos.
+- [x] Dado USER, cuando invoca /admin, entonces obtiene 403.
+- [x] Dado una sesión ausente, cuando consulta una ruta privada, entonces obtiene 401.
+- [x] Dado un recurso de otro vendedor, cuando intenta editarlo, entonces se deniega sin revelar datos.
 
 ### HU-04 — Solicitud de publicación
 **Historia:** Como usuario, quiero registrar un artículo para enviarlo a revisión.  
@@ -49,9 +49,9 @@
 **Tareas vinculadas:** T1-01, T1-02, T1-07, T1-08, T1-11, T1-12, T1-13, T1-15, T1-16, T1-17, T1-18.
 
 **Criterios de aceptación**
-- [ ] Dado un USER conectado, cuando envía datos e imagen permitida, entonces se guarda PENDIENTE_REVISION.
-- [ ] Dado una solicitud pendiente, cuando se consulta catálogo público, entonces no aparece.
-- [ ] Dado imagen inválida o precio fuera de rango, cuando envío, entonces obtengo error sin persistencia parcial.
+- [x] Dado un USER conectado, cuando envía datos e imagen permitida, entonces se guarda PENDIENTE_REVISION.
+- [x] Dado una solicitud pendiente, cuando se consulta catálogo público, entonces no aparece.
+- [x] Dado imagen inválida o precio fuera de rango, cuando envío, entonces obtengo error sin persistencia parcial.
 
 ## 3. Endpoints del sprint
 
@@ -128,11 +128,11 @@ Verificación integrada con API y base de datos reales: issue #30 (T1-18).
 
 | Rol | Responsable | Fecha | Aceptado |
 | --- | --- | --- | --- |
-| Product Owner | PO-01 | | [ ] |
-| Scrum Master | SM-01 | | [ ] |
-| Backend | | | [ ] |
-| Frontend | | | [ ] |
-| Base de datos | | | [ ] |
+| Product Owner | PO-02 (delegación de PO-01) — [@Joseber32](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744096757) | 15/12/2026 | [x] |
+| Scrum Master | SM-01 — [@eljefewichi23-sketch](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744272921) | 15/12/2026 | [x] |
+| Backend | D06 — [@DanBan1919](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744224188) | 15/12/2026 | [x] |
+| Frontend | D04 — [@MariA-00001](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7746088086) | 15/12/2026 | [x] |
+| Base de datos | D08/D09 — [@Tolo-33](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744861014) | 15/12/2026 | [x] |
 
 ## 10. Cambios aprobados
 
@@ -156,7 +156,7 @@ Evidencia consolidada:
 
 La regresión consolidada registra 170/170 pruebas backend y 83/83 frontend. El recorrido móvil acredita 21/21 comprobaciones complementarias. No se presenta la suma de ejecuciones repetidas como cobertura única.
 
-La aceptación funcional de Producto no sustituye las firmas individuales de la sección 9. Se mantienen las casillas contractuales originales pendientes de formalización y las fechas históricas sin alteración.
+La aceptación funcional de Producto se complementa con las cinco ratificaciones contractuales registradas en la sección 9, correspondientes al 15/12/2026. Las fechas históricas del sprint permanecen sin alteración.
 
 ### Evidencia específica de S1
 
@@ -165,3 +165,32 @@ La matriz de pruebas de la sección 8.1 se conserva. T1-18 (#30) dispone de evid
 La revisión móvil complementa la evidencia de registro y navegación autenticada. Las pruebas automáticas y API cubren los escenarios negativos correspondientes.
 
 Se respeta expresamente la condición de firma de la sección 8.1.
+
+### Ratificación contractual de los responsables — 15/12/2026
+
+Las cinco aceptaciones de la sección 9 se registran mediante los comentarios individuales del issue #133. Cada responsable autorizó expresamente su incorporación a los cuatro contratos.
+
+Producto ratifica mediante PO-02, conforme a la [delegación vigente de PO-01](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7686572124). El registro del comentario de PO-02 fue realizado por Dan con autorización expresa. No se atribuye una firma personal a PO-01.
+
+| Responsable | Hora Colombia (UTC-5) | Evidencia |
+| --- | --- | --- |
+| PO-02 (delegación de PO-01) | 12:39:02 | [@Joseber32](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744096757) |
+| SM-01 | 12:45:15 | [@eljefewichi23-sketch](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744272921) |
+| D06 | 12:43:32 | [@DanBan1919](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744224188) |
+| D04 | 13:49:59 | [@MariA-00001](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7746088086) |
+| D08/D09 | 13:05:53 | [@Tolo-33](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744861014) |
+
+La ratificación es actual y no acredita firmas, reuniones ni demostraciones en fechas anteriores. La compatibilidad académica de la delegación queda sujeta a las reglas de evaluación aplicables.
+
+<!-- MVP-28847 -->
+
+### Estado de criterios contractuales — 15/12/2026
+
+- Criterios acreditados mediante la reconciliación técnica: 12/12.
+- Ratificaciones contractuales registradas: 5/5.
+- Se mantienen las fechas y los antecedentes históricos.
+- La acreditación se sustenta en las pruebas automatizadas, las comprobaciones API, PostgreSQL y navegador documentadas en la sección 11 y en la trazabilidad consolidada.
+- Las ratificaciones no sustituyen una demostración académica presencial ni acreditan reuniones históricas.
+La condición de la sección 8.1 se considera satisfecha mediante las cinco ratificaciones actuales, la regresión Maven publicada y la revisión de [T1-18](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/30#issuecomment-7122594263).
+
+La validación visual de Producto registrada en T1-01 (#13) complementa las pruebas técnicas.

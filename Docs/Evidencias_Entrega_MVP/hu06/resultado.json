@@ -1,0 +1,74 @@
+{
+    "tareas":  [
+                   "T2-04",
+                   "T2-10"
+               ],
+    "respuesta":  {
+                      "code":  "AUCTION_CONFLICT",
+                      "message":  "Solo se pueden editar subastas en estado RECHAZADA.",
+                      "requestId":  "802d8ff0-97df-4d1e-8e55-5bf8108fcc89",
+                      "details":  [
+
+                                  ]
+                  },
+    "camposComparados":  [
+                             {
+                                 "Campo":  "id",
+                                 "SinCambios":  true
+                             },
+                             {
+                                 "Campo":  "title",
+                                 "SinCambios":  true
+                             },
+                             {
+                                 "Campo":  "description",
+                                 "SinCambios":  true
+                             },
+                             {
+                                 "Campo":  "status",
+                                 "SinCambios":  true
+                             },
+                             {
+                                 "Campo":  "contentVersion",
+                                 "SinCambios":  true
+                             },
+                             {
+                                 "Campo":  "reviewRound",
+                                 "SinCambios":  true
+                             },
+                             {
+                                 "Campo":  "categoryId",
+                                 "SinCambios":  true
+                             },
+                             {
+                                 "Campo":  "startingPrice",
+                                 "SinCambios":  true
+                             },
+                             {
+                                 "Campo":  "durationHours",
+                                 "SinCambios":  true
+                             },
+                             {
+                                 "Campo":  "imageUrl",
+                                 "SinCambios":  true
+                             },
+                             {
+                                 "Campo":  "startsAt",
+                                 "SinCambios":  true
+                             },
+                             {
+                                 "Campo":  "endsAt",
+                                 "SinCambios":  true
+                             }
+                         ],
+    "codigo":  "AUCTION_CONFLICT",
+    "fecha":  "2026-12-15T14:29:47.0271531-05:00",
+    "entorno":  "Laboratorio aislado",
+    "sellerId":  3,
+    "estadoDespues":  "ACTIVA",
+    "resultado":  "PASS",
+    "historia":  "HU-06",
+    "auctionId":  4,
+    "httpStatus":  409,
+    "estadoAntes":  "ACTIVA"
+}

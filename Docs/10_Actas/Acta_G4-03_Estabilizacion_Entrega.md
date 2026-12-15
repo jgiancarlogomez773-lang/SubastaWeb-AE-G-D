@@ -62,3 +62,70 @@ una congelacion retrospectiva ni una aprobacion emitida por SM-01.
 El recorrido movil y el cierre automatico se verificaron mediante
 dos escenarios complementarios. El cierre utilizo una subasta
 de prueba independiente con vencimiento controlado.
+
+<!-- MVP-28839 -->
+
+## Ratificación y cierre administrativo — 15/12/2026
+
+SM-01, desde la cuenta eljefewichi23-sketch, aprobó el plan de
+estabilización y autorizó el cierre de G4-03.
+
+Fuente: [ratificación oficial](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/12#issuecomment-7743678607).
+
+La ventana de congelación queda ratificada desde el 15/12/2026
+a las 12:25:06, hora de Colombia (17:25:06 UTC), hasta la entrega definitiva.
+
+### Estado actualizado de verificaciones
+
+- [x] Integración funcional en main.
+- [x] Regresión automatizada backend y frontend.
+- [x] Validación de navegador y presentación móvil.
+- [x] Evidencias de concurrencia, cierre e integridad.
+- [x] Preparación y restauración del entorno de demostración.
+- [x] Ratificación del plan por SM-01.
+- [x] Aceptación definitiva de Producto.
+- [x] Cierre administrativo de los cuatro milestones.
+- [x] Ratificaciones individuales incorporadas a los cuatro contratos.
+
+El [cierre de G4-03](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/12#issuecomment-7743742563)
+y la [reconciliación de T4-15](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/81#issuecomment-7743745512)
+quedan acreditados.
+
+Esta actualización sustituye el estado pendiente de ratificación
+de las secciones anteriores. No certifica reuniones diarias históricas
+ni una congelación anterior a la aprobación.
+
+<!-- MVP-28847 -->
+
+## Formalización contractual — 15/12/2026
+
+Se registran las cinco ratificaciones individuales de los responsables en cada uno de los cuatro contratos: 20/20 registros de aceptación.
+
+- [Producto — PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744096757).
+- [Scrum Master — SM-01](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744272921).
+- [Backend — D06](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744224188).
+- [Frontend — D04](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7746088086).
+- [Base de datos / QA — D08/D09](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744861014).
+
+La aceptación de Producto corresponde a PO-02 en ejercicio de la delegación vigente. El comentario fue registrado por Dan con autorización expresa de PO-02.
+
+Los estados anteriores de firmas pendientes se conservan como antecedentes y quedan superados por esta actualización.
+
+La revisión técnica acredita los 51 criterios contractuales. La prueba HTTP directa de HU-06 del 15/12/2026 confirmó el rechazo de edición de una subasta ACTIVA mediante HTTP 409 AUCTION_CONFLICT y la conservación de 12/12 campos.
+
+La demostración académica formal y la compatibilidad académica de la delegación permanecen diferenciadas del cierre técnico y administrativo.
+
+<!-- MVP-28849 -->
+
+### Cierre de criterios contractuales — 15/12/2026
+
+- Sprint 1: 12/12.
+- Sprint 2: 15/15.
+- Sprint 3: 12/12.
+- Sprint 4: 12/12.
+- Total: 51/51 criterios acreditados.
+- Ratificaciones contractuales: 20/20.
+
+[Última evidencia dirigida de HU-06](../Evidencias_Entrega_MVP/hu06/README.md).
+
+La demostración académica formal y la compatibilidad académica de la delegación de Producto no se presentan como verificaciones ya realizadas.

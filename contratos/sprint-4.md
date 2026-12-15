@@ -19,9 +19,9 @@
 **Tareas vinculadas:** T4-01, T4-02, T4-03, T4-04, T4-09, T4-10, T4-15, T4-16, T4-17, T4-18.
 
 **Criterios de aceptación**
-- [ ] Dado FINALIZADA con pujas, cuando veo el resultado, entonces obtengo alias y monto ganador.
-- [ ] Dado FINALIZADA sin pujas, cuando veo resultado, entonces indica Sin ofertas.
-- [ ] Dado ACTIVA, cuando consulto resultado final, entonces no se declara ganador anticipadamente.
+- [x] Dado FINALIZADA con pujas, cuando veo el resultado, entonces obtengo alias y monto ganador.
+- [x] Dado FINALIZADA sin pujas, cuando veo resultado, entonces indica Sin ofertas.
+- [x] Dado ACTIVA, cuando consulto resultado final, entonces no se declara ganador anticipadamente.
 
 ### HU-15 — Mis ofertas
 **Historia:** Como usuario, quiero consultar mis ofertas registradas.  
@@ -29,8 +29,8 @@
 **Tareas vinculadas:** T4-05, T4-11.
 
 **Criterios de aceptación**
-- [ ] Dado USER, cuando consulta Mis ofertas, entonces ve exclusivamente sus pujas.
-- [ ] Dado USER A, cuando suplanta ID de USER B, entonces no recibe ofertas de B.
+- [x] Dado USER, cuando consulta Mis ofertas, entonces ve exclusivamente sus pujas.
+- [x] Dado USER A, cuando suplanta ID de USER B, entonces no recibe ofertas de B.
 
 ### HU-16 — Filtros de catálogo
 **Historia:** Como visitante, quiero filtrar subastas aprobadas.  
@@ -38,8 +38,8 @@
 **Tareas vinculadas:** T4-06, T4-12.
 
 **Criterios de aceptación**
-- [ ] Dado catálogo público, cuando filtro categoría o título, entonces lista resultados públicos.
-- [ ] Dado filtro sin coincidencias, cuando ejecuto, entonces veo estado vacío sin privados.
+- [x] Dado catálogo público, cuando filtro categoría o título, entonces lista resultados públicos.
+- [x] Dado filtro sin coincidencias, cuando ejecuto, entonces veo estado vacío sin privados.
 
 ### HU-17 — Historial de moderación
 **Historia:** Como administrador, quiero auditar decisiones anteriores.  
@@ -47,8 +47,8 @@
 **Tareas vinculadas:** T4-07, T4-13.
 
 **Criterios de aceptación**
-- [ ] Dado ADMIN, cuando consulta una subasta reenviada, entonces ve decisiones por ronda.
-- [ ] Dado USER, cuando consulta auditoría, entonces recibe 403.
+- [x] Dado ADMIN, cuando consulta una subasta reenviada, entonces ve decisiones por ronda.
+- [x] Dado USER, cuando consulta auditoría, entonces recibe 403.
 
 ### HU-18 — Administración de usuarios
 **Historia:** Como administrador, quiero consultar las cuentas registradas.  
@@ -56,9 +56,9 @@
 **Tareas vinculadas:** T4-08, T4-14.
 
 **Criterios de aceptación**
-- [ ] Dado ADMIN, cuando lista usuarios, entonces ve correo, nombre y rol.
-- [ ] Dado USER, cuando lista usuarios, entonces recibe 403.
-- [ ] Dado cualquier respuesta, cuando la examino, entonces no incluye password_hash.
+- [x] Dado ADMIN, cuando lista usuarios, entonces ve correo, nombre y rol.
+- [x] Dado USER, cuando lista usuarios, entonces recibe 403.
+- [x] Dado cualquier respuesta, cuando la examino, entonces no incluye password_hash.
 
 ## 3. Endpoints del sprint
 
@@ -115,11 +115,11 @@
 
 | Rol | Responsable | Fecha | Aceptado |
 | --- | --- | --- | --- |
-| Product Owner | PO-01 | | [ ] |
-| Scrum Master | SM-01 | | [ ] |
-| Backend | | | [ ] |
-| Frontend | | | [ ] |
-| Base de datos | | | [ ] |
+| Product Owner | PO-02 (delegación de PO-01) — [@Joseber32](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744096757) | 15/12/2026 | [x] |
+| Scrum Master | SM-01 — [@eljefewichi23-sketch](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744272921) | 15/12/2026 | [x] |
+| Backend | D06 — [@DanBan1919](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744224188) | 15/12/2026 | [x] |
+| Frontend | D04 — [@MariA-00001](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7746088086) | 15/12/2026 | [x] |
+| Base de datos | D08/D09 — [@Tolo-33](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744861014) | 15/12/2026 | [x] |
 
 ## 10. Cambios aprobados
 
@@ -145,7 +145,7 @@ Evidencia consolidada:
 
 La regresión consolidada registra 170/170 pruebas backend y 83/83 frontend. El recorrido móvil acredita 21/21 comprobaciones complementarias. No se presenta la suma de ejecuciones repetidas como cobertura única.
 
-La aceptación funcional de Producto no sustituye las firmas individuales de la sección 9. Se mantienen las casillas contractuales originales pendientes de formalización y las fechas históricas sin alteración.
+La aceptación funcional de Producto se complementa con las cinco ratificaciones contractuales registradas en la sección 9, correspondientes al 15/12/2026. Las fechas históricas del sprint permanecen sin alteración.
 
 ### Evidencia específica de S4
 
@@ -172,3 +172,29 @@ AdminQueryIntegrationTest y MyBidIntegrationTest acreditan:
 - GET /admin/users: 200 para ADMIN, 401 sin sesión, 403 para USER y 422 ante paginación inválida.
 
 Se documenta el comportamiento implementado y verificado, sin introducir cambios funcionales.
+
+### Ratificación contractual de los responsables — 15/12/2026
+
+Las cinco aceptaciones de la sección 9 se registran mediante los comentarios individuales del issue #133. Cada responsable autorizó expresamente su incorporación a los cuatro contratos.
+
+Producto ratifica mediante PO-02, conforme a la [delegación vigente de PO-01](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7686572124). El registro del comentario de PO-02 fue realizado por Dan con autorización expresa. No se atribuye una firma personal a PO-01.
+
+| Responsable | Hora Colombia (UTC-5) | Evidencia |
+| --- | --- | --- |
+| PO-02 (delegación de PO-01) | 12:39:02 | [@Joseber32](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744096757) |
+| SM-01 | 12:45:15 | [@eljefewichi23-sketch](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744272921) |
+| D06 | 12:43:32 | [@DanBan1919](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744224188) |
+| D04 | 13:49:59 | [@MariA-00001](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7746088086) |
+| D08/D09 | 13:05:53 | [@Tolo-33](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744861014) |
+
+La ratificación es actual y no acredita firmas, reuniones ni demostraciones en fechas anteriores. La compatibilidad académica de la delegación queda sujeta a las reglas de evaluación aplicables.
+
+<!-- MVP-28847 -->
+
+### Estado de criterios contractuales — 15/12/2026
+
+- Criterios acreditados mediante la reconciliación técnica: 12/12.
+- Ratificaciones contractuales registradas: 5/5.
+- Se mantienen las fechas y los antecedentes históricos.
+- La acreditación se sustenta en las pruebas automatizadas, las comprobaciones API, PostgreSQL y navegador documentadas en la sección 11 y en la trazabilidad consolidada.
+- Las ratificaciones no sustituyen una demostración académica presencial ni acreditan reuniones históricas.

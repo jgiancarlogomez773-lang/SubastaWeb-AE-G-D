@@ -61,3 +61,27 @@
 | Scrum Master | SM-01 | | [x] |
 | Product Owner | PO-01 | | [x] |
 | Product Owner | PO-02 | | [x] |
+
+<!-- MVP-28847 -->
+
+## 6. Reconciliación documental posterior — 15/12/2026
+
+Esta actualización registra resultados comprobados posteriormente. No constituye el acta de una nueva reunión ni modifica la fecha o los asistentes de la retrospectiva original.
+
+- [x] Cinco ratificaciones contractuales incorporadas al contrato del Sprint 1.
+- [x] Validación visual actual de Producto registrada en [T1-01](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/13).
+- [x] Evidencias de T1-13 y T1-14 reconciliadas en [#25](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/25) y [#26](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/26).
+- [x] Recorrido integrado histórico de [T1-18](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/30#issuecomment-7122594263) revisado.
+- [x] Tope máximo del precio inicial ratificado por [Producto](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/2#issuecomment-7743338911): 1.000.000.000 COP.
+
+La validación visual del producto implementado no equivale a una certificación retrospectiva de coincidencia exacta con todos los prototipos originales.
+
+Las observaciones y acciones propuestas de la retrospectiva se conservan. No se atribuye al equipo una discusión o aprobación de esas acciones que no esté documentada.
+
+Ratificaciones contractuales:
+
+- [Producto — PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744096757).
+- [Scrum Master — SM-01](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744272921).
+- [Backend — D06](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744224188).
+- [Frontend — D04](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7746088086).
+- [Base de datos / QA — D08/D09](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744861014).

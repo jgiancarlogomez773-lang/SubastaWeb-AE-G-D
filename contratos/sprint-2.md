@@ -19,9 +19,9 @@
 **Tareas vinculadas:** T2-01, T2-03, T2-09, T2-18.
 
 **Criterios de aceptación**
-- [ ] Dado un USER, cuando consulta Mis subastas, entonces solo ve publicaciones propias con estado.
-- [ ] Dado una publicación rechazada, cuando consulto la ficha propia, entonces veo causa.
-- [ ] Dado otro USER, cuando solicita el mismo ID privado, entonces la API deniega el acceso.
+- [x] Dado un USER, cuando consulta Mis subastas, entonces solo ve publicaciones propias con estado.
+- [x] Dado una publicación rechazada, cuando consulto la ficha propia, entonces veo causa.
+- [x] Dado otro USER, cuando solicita el mismo ID privado, entonces la API deniega el acceso.
 
 ### HU-06 — Editar y reenviar rechazada
 **Historia:** Como usuario, quiero corregir una solicitud rechazada y reenviarla.  
@@ -29,9 +29,9 @@
 **Tareas vinculadas:** T2-01, T2-04, T2-10, T2-16.
 
 **Criterios de aceptación**
-- [ ] Dado una rechazada, cuando edito contenido y reenvío, entonces queda PENDIENTE_REVISION en nueva ronda.
-- [ ] Dado una rechazada sin cambios, cuando reenvío, entonces obtengo 409.
-- [ ] Dado una subasta ACTIVA, cuando intento editar, entonces el backend rechaza el cambio.
+- [x] Dado una rechazada, cuando edito contenido y reenvío, entonces queda PENDIENTE_REVISION en nueva ronda.
+- [x] Dado una rechazada sin cambios, cuando reenvío, entonces obtengo 409.
+- [x] Dado una subasta ACTIVA, cuando intento editar, entonces el backend rechaza el cambio.
 
 ### HU-07 — Cola de revisión ADMIN
 **Historia:** Como administrador, quiero ver las solicitudes pendientes.  
@@ -39,9 +39,9 @@
 **Tareas vinculadas:** T2-01, T2-05, T2-11, T2-15.
 
 **Criterios de aceptación**
-- [ ] Dado ADMIN, cuando consulta pendientes, entonces recibe solicitudes con versión vigente.
-- [ ] Dado USER, cuando solicita la bandeja, entonces obtiene 403.
-- [ ] Dado que no hay pendientes, cuando abre bandeja, entonces ve listado vacío sin error.
+- [x] Dado ADMIN, cuando consulta pendientes, entonces recibe solicitudes con versión vigente.
+- [x] Dado USER, cuando solicita la bandeja, entonces obtiene 403.
+- [x] Dado que no hay pendientes, cuando abre bandeja, entonces ve listado vacío sin error.
 
 ### HU-08 — Aprobar o rechazar
 **Historia:** Como administrador, quiero decidir con motivo y control de versión.  
@@ -49,9 +49,9 @@
 **Tareas vinculadas:** T2-01, T2-06, T2-12, T2-15, T2-16, T2-17.
 
 **Criterios de aceptación**
-- [ ] Dado ADMIN y solicitud pendiente, cuando aprueba, entonces queda ACTIVA con starts_at y ends_at.
-- [ ] Dado rechazo, cuando registra motivo válido, entonces el usuario ve RECHAZADA y la causa.
-- [ ] Dado una revisión ya decidida, cuando intenta decidir de nuevo, entonces obtiene 409 sin duplicar decisión.
+- [x] Dado ADMIN y solicitud pendiente, cuando aprueba, entonces queda ACTIVA con starts_at y ends_at.
+- [x] Dado rechazo, cuando registra motivo válido, entonces el usuario ve RECHAZADA y la causa.
+- [x] Dado una revisión ya decidida, cuando intenta decidir de nuevo, entonces obtiene 409 sin duplicar decisión.
 
 ### HU-09 — Catálogo y detalle público
 **Historia:** Como visitante, quiero consultar subastas aprobadas.  
@@ -59,9 +59,9 @@
 **Tareas vinculadas:** T2-02, T2-07, T2-08, T2-13, T2-14, T2-18.
 
 **Criterios de aceptación**
-- [ ] Dado una ACTIVA, cuando entro sin sesión, entonces veo catálogo y detalle.
-- [ ] Dado una RECHAZADA o PENDIENTE_REVISION, cuando consulto público, entonces no aparece.
-- [ ] Dado detalle público, cuando examino respuesta, entonces no hay emails ni hashes.
+- [x] Dado una ACTIVA, cuando entro sin sesión, entonces veo catálogo y detalle.
+- [x] Dado una RECHAZADA o PENDIENTE_REVISION, cuando consulto público, entonces no aparece.
+- [x] Dado detalle público, cuando examino respuesta, entonces no hay emails ni hashes.
 
 ## 3. Endpoints del sprint
 
@@ -133,11 +133,11 @@ Solo una edición efectiva guardada incrementa la versión. Reenviar exige `cont
 
 | Rol | Responsable | Fecha | Aceptado |
 | --- | --- | --- | --- |
-| Product Owner | PO-01 | | [ ] |
-| Scrum Master | SM-01 | | [ ] |
-| Backend | | | [ ] |
-| Frontend | | | [ ] |
-| Base de datos | | | [ ] |
+| Product Owner | PO-02 (delegación de PO-01) — [@Joseber32](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744096757) | 15/12/2026 | [x] |
+| Scrum Master | SM-01 — [@eljefewichi23-sketch](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744272921) | 15/12/2026 | [x] |
+| Backend | D06 — [@DanBan1919](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744224188) | 15/12/2026 | [x] |
+| Frontend | D04 — [@MariA-00001](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7746088086) | 15/12/2026 | [x] |
+| Base de datos | D08/D09 — [@Tolo-33](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744861014) | 15/12/2026 | [x] |
 
 ## 10. Cambios aprobados
 
@@ -163,7 +163,7 @@ Evidencia consolidada:
 
 La regresión consolidada registra 170/170 pruebas backend y 83/83 frontend. El recorrido móvil acredita 21/21 comprobaciones complementarias. No se presenta la suma de ejecuciones repetidas como cobertura única.
 
-La aceptación funcional de Producto no sustituye las firmas individuales de la sección 9. Se mantienen las casillas contractuales originales pendientes de formalización y las fechas históricas sin alteración.
+La aceptación funcional de Producto se complementa con las cinco ratificaciones contractuales registradas en la sección 9, correspondientes al 15/12/2026. Las fechas históricas del sprint permanecen sin alteración.
 
 ### Evidencia específica de S2
 
@@ -176,3 +176,50 @@ La ausencia de cambios efectivos no habilita el reenvío. Se preservan D04 y D06
 S2-F08 se recupera y evalúa en la certificación técnica del paso 273 y en la regresión posterior. No se elimina su antecedente de auditoría.
 
 D05 conserva JPEG, PNG y WebP, una imagen por subasta, máximo 3.145.728 bytes, 16.384 píxeles por dimensión y 24.000.000 de píxeles de área.
+
+### Ratificación contractual de los responsables — 15/12/2026
+
+Las cinco aceptaciones de la sección 9 se registran mediante los comentarios individuales del issue #133. Cada responsable autorizó expresamente su incorporación a los cuatro contratos.
+
+Producto ratifica mediante PO-02, conforme a la [delegación vigente de PO-01](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7686572124). El registro del comentario de PO-02 fue realizado por Dan con autorización expresa. No se atribuye una firma personal a PO-01.
+
+| Responsable | Hora Colombia (UTC-5) | Evidencia |
+| --- | --- | --- |
+| PO-02 (delegación de PO-01) | 12:39:02 | [@Joseber32](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744096757) |
+| SM-01 | 12:45:15 | [@eljefewichi23-sketch](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744272921) |
+| D06 | 12:43:32 | [@DanBan1919](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744224188) |
+| D04 | 13:49:59 | [@MariA-00001](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7746088086) |
+| D08/D09 | 13:05:53 | [@Tolo-33](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7744861014) |
+
+La ratificación es actual y no acredita firmas, reuniones ni demostraciones en fechas anteriores. La compatibilidad académica de la delegación queda sujeta a las reglas de evaluación aplicables.
+
+<!-- MVP-28847 -->
+
+### Estado de criterios contractuales — 15/12/2026
+
+- Criterios acreditados mediante la reconciliación técnica: 15/15.
+- Ratificaciones contractuales registradas: 5/5.
+- Se mantienen las fechas y los antecedentes históricos.
+- La acreditación se sustenta en las pruebas automatizadas, las comprobaciones API, PostgreSQL y navegador documentadas en la sección 11 y en la trazabilidad consolidada.
+- Las ratificaciones no sustituyen una demostración académica presencial ni acreditan reuniones históricas.
+HU-06 queda acreditada mediante la prueba HTTP directa del 15/12/2026: PATCH de una subasta ACTIVA por su propietario autenticado, HTTP 409 AUCTION_CONFLICT, rechazo específico por estado y 12/12 campos conservados.
+
+La duración de 24, 48 o 72 horas indicada como pendiente en RN-06 queda ratificada mediante la [decisión actual de Producto](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/2#issuecomment-7743338911).
+
+<!-- MVP-28849 -->
+
+### Evidencia complementaria HU-06 — 15/12/2026
+
+La prueba directa del paso 288.48.3 acredita el criterio de edición prohibida de una subasta ACTIVA.
+
+- Subasta de demostración: ID 4.
+- Propietario autenticado: ID 3, rol USER.
+- Solicitud PATCH con protección CSRF.
+- HTTP 409, código AUCTION_CONFLICT.
+- Mensaje: Solo se pueden editar subastas en estado RECHAZADA.
+- Estado anterior y posterior: ACTIVA.
+- Campos comparados sin cambios: 12/12.
+
+[Evidencia técnica](../Docs/Evidencias_Entrega_MVP/hu06/README.md).
+
+Criterios del Sprint 2 acreditados: 15/15.

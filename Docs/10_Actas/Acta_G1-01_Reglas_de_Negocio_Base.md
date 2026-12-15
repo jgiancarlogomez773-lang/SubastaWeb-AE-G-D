@@ -34,3 +34,19 @@ T1-01 (prototipos), T1-09 (registro en backend), T1-11 (contrato de solicitud), 
 | Rol | Responsable | Fecha | Aprobado |
 | --- | --- | --- | --- |
 | Product Owner | PO-01 | | [X] |
+
+
+<!-- MVP-28839 -->
+
+## Reconciliación de salida — 15/12/2026
+
+PO-02 ratificó los parámetros vigentes de HU-01 a HU-04 mediante
+[la decisión de G1-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/2#issuecomment-7743338911).
+
+La comunicación a diseño quedó registrada en
+[la reconciliación de G1-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/2#issuecomment-7743447705).
+
+El issue [G1-01](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/1) está cerrado.
+La aprobación histórica de PO-01 conserva su fecha y contenido originales.
+La presente nota acredita la reconciliación actual, no una comunicación
+retroactiva al inicio del Sprint 1.

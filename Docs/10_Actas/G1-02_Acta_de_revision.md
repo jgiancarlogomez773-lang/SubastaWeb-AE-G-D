@@ -231,3 +231,28 @@ RF-AUT-01 → HU-01 → TC-01 · RF-AUT-02 y RF-AUT-03 → HU-02 → TC-02 · RF
 |---|---|---|---|
 | PO-02 (revisión) | @Joseber32 | [X] | [ ] |
 | PO-01 (aprobación) | [gian] | [X] | [ ] |
+
+
+<!-- MVP-28839 -->
+
+## Resolución vigente de hallazgos — 15/12/2026
+
+Fuente: [ratificación de Producto](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/2#issuecomment-7743338911).
+
+| Hallazgo | Decisión vigente |
+| --- | --- |
+| H1 | Precio inicial entero entre COP 1.000 y 1.000.000.000; duración de 24, 48 o 72 horas; una imagen JPG, PNG o WebP de hasta 3.145.728 bytes. |
+| H2 | Contraseña de al menos 8 caracteres y máximo 72 bytes UTF-8, con BCrypt. |
+| H3 | Alias público asignado por primera participación en cada subasta, sin exponer datos personales. |
+| H4 | Inicio de sesión único, con permisos por rol y propiedad. |
+| H11 | Límite del nombre ajustado a 100 caracteres en la implementación. |
+
+La decisión vigente sustituye las propuestas históricas incompatibles
+de las secciones 3 y 7.
+
+HU-01 a HU-04 quedan ratificadas por Producto.
+La [comunicación a D01](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/2#issuecomment-7743447705)
+queda registrada como evidencia de reconciliación.
+
+El registro de Producto fue realizado por Dan con autorización expresa
+de PO-02. No se alteran las fechas ni las firmas históricas.

@@ -87,3 +87,19 @@
 ## Nota de actualización del 14/12/2026 · [#133, ratificación de PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7686711115)
 
 D04, D06 y D08 · S2-F08 (#5, #33, #35). El aviso general es «No tienes permiso para ver esta página.». Solo al intentar entrar en ADMIN se añade «Esta sección es solo para administradores.». Se mantienen los textos de carga y error de la sección 2. En FL04 cuenta la edición efectiva guardada desde el rechazo, incluso tras restaurar los valores. La versión opcional se valida cuando se recibe. Ver [contrato vigente](../../contratos/sprint-2.md).
+
+
+<!-- MVP-28839 -->
+
+## Ratificación de salida — 15/12/2026
+
+- [x] Validación visual del producto implementado en [T2-01](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/31#issuecomment-7743353292).
+- [x] Validación visual del producto implementado en [T2-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/32#issuecomment-7743365852).
+- [x] Ratificación de criterios HU-05 a HU-09 en [G2-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/5#issuecomment-7743379759).
+- [x] [Reconciliación documental de la tarjeta](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/5#issuecomment-7743449880).
+
+Los registros fueron realizados por Dan con autorización expresa de PO-02.
+
+Esta salida acredita la aceptación actual de la implementación.
+No constituye aprobación retrospectiva de cada versión de los prototipos
+ni sustituye la firma individual de la tabla histórica.

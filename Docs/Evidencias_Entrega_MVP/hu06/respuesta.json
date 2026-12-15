@@ -1,0 +1,4 @@
+{
+    "body":  "{\"code\":\"AUCTION_CONFLICT\",\"message\":\"Solo se pueden editar subastas en estado RECHAZADA.\",\"requestId\":\"802d8ff0-97df-4d1e-8e55-5bf8108fcc89\",\"details\":[]}",
+    "httpStatus":  409
+}

@@ -1,0 +1,18 @@
+{
+    "id":  4,
+    "imageUrl":  "/api/v1/auctions/4/image",
+    "title":  "Guitarra acustica Yamaha C40 [DEMO]",
+    "description":  "Guitarra acustica Yamaha C40 con funda y cuerdas nuevas. Ideal para principiantes.",
+    "categoryId":  5,
+    "startingPrice":  250000,
+    "durationHours":  48,
+    "status":  "ACTIVA",
+    "createdAt":  "2026-12-15T02:40:31.403530Z",
+    "categoryName":  "Otros",
+    "reviewRound":  1,
+    "contentVersion":  1,
+    "startsAt":  "2026-12-15T02:50:31.403530Z",
+    "endsAt":  "2026-12-17T02:50:31.403530Z",
+    "rejectionReason":  null,
+    "canResubmit":  false
+}
