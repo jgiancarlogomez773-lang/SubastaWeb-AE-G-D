@@ -50,3 +50,23 @@ T4-01, T4-11, T4-12, T4-13, T4-14 y G4-02 (plan de demo y validación final de P
 | Rol | Responsable | Fecha | Aprobado |
 | --- | --- | --- | --- |
 | Product Owner | PO-01 | 11/12/2026 | [x] |
+
+
+## Actualizacion de alcance - 15/12/2026
+
+[Decision oficial de PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7722473881).
+
+En ejercicio de las facultades autorizadas por PO-01, se aprueba la inclusion condicionada de:
+
+| Historia | Incluida | Fuera | Tareas |
+| --- | --- | --- | --- |
+| HU-15 Mis ofertas | [x] | [ ] | T4-05, T4-11 |
+| HU-16 Filtros de catalogo | [x] | [ ] | T4-06, T4-12 |
+| HU-17 Historial de moderacion | [x] | [ ] | T4-07, T4-13 |
+| HU-18 Administracion de usuarios | [x] | [ ] | T4-08, T4-14 |
+
+Esta decision posterior sustituye la propuesta inicial de exclusiones en materia de alcance, sin modificar retrospectivamente la firma historica de PO-01.
+
+HU-14 mantiene prioridad P0. La inclusion de extras exige preservar las funcionalidades anteriores, seguridad, privacidad, integridad, contratos, pruebas y trazabilidad.
+
+La decision de alcance no constituye aceptacion definitiva del producto ni autorizacion automatica de merge.

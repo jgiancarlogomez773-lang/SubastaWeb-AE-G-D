@@ -27,7 +27,7 @@ function Marca($nombre, $bien, $detalle = "") {
     else { Write-Host ("FALLO {0} {1}" -f $nombre, $detalle) -ForegroundColor Red }
 }
 function Http($url) {
-    try { $r = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 10; return @{ Codigo = [int]$r.StatusCode; Texto = $r.Content } }
+    try { $r = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 10; return @{ Codigo = [int]$r.StatusCode; Texto = [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()) } }
     catch { $resp = $_.Exception.Response; if ($resp) { return @{ Codigo = [int]$resp.StatusCode; Texto = "" } } else { return @{ Codigo = 0; Texto = "" } } }
 }
 $psql = Get-Command psql -ErrorAction SilentlyContinue
@@ -36,14 +36,16 @@ $psql = if ($psql) { $psql.Source } else {
 if (-not $psql) { throw "No se encontro psql." }
 $con = @("-h", $Servidor, "-p", $Puerto, "-U", $Usuario, "-d", $BaseDatos, "-X")
 
-$env:PGPASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Clave del usuario $Usuario" -AsSecureString)).Password
+$claveAnterior = [Environment]::GetEnvironmentVariable("PGPASSWORD","Process")
+$env:PGPASSWORD =[System.Net.NetworkCredential]::new("", (Read-Host "Clave del usuario $Usuario" -AsSecureString)).Password
 try {
     Write-Host "=== Base de datos ($BaseDatos) ===" -ForegroundColor Cyan
-    $v = & $psql @con -tAc "SELECT count(*) FROM flyway_schema_history WHERE success AND version IN ('1','2','3','4','5','6')"
-    Marca "Migraciones V1 a V6 aplicadas" ($v -eq "6") "($v de 6)"
+    $v = & $psql @con -tAc "SELECT count(*) FROM flyway_schema_history WHERE success AND version IN ('1','2','3','4','5','6','7','8')"
+    Marca "Migraciones V1 a V8 aplicadas" ($v -eq "8") "($v de 8)"
     $d = & $psql @con -tAc "SELECT count(*) FROM auctions WHERE title LIKE '%[DEMO]%'"
     Marca "Semillas de demo cargadas" ($d -eq "6") "($d de 6 subastas)"
     $aud = (& $psql @con -q -f "$raiz\migraciones\auditoria_integridad_T4-16.sql" | Out-String)
+    if ($LASTEXITCODE -ne 0) { throw "Fallo la auditoria SQL." }
     $linea = [regex]::Match($aud, "T4-16: P0 con \d+ inconsistencias[^\r\n]*").Value
     Marca "Auditoria T4-16" ($linea -match "APROBADO" -and $linea -notmatch "NO APROBADO") "($linea)"
 
@@ -74,8 +76,8 @@ try {
     Write-Host ""
     $color = if ($ok -eq $total) { "Green" } else { "Red" }
     Write-Host "SMOKE TEST: $ok de $total OK" -ForegroundColor $color
-    if ($ok -ne $total) { exit 1 }
+    if ($ok -ne $total -or $total -ne 11) { exit 1 }
 }
 finally {
-    Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
+    [Environment]::SetEnvironmentVariable("PGPASSWORD",$claveAnterior,"Process")
 }

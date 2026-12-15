@@ -8,8 +8,8 @@
 # Uso:
 #   powershell -ExecutionPolicy Bypass -File base-de-datos\pruebas\api_roles_T4-17.ps1
 #
-# Pide las claves de las cuentas de prueba (las mismas de T4-15). Hace 2 pujas
-# reales en la subasta 'Bicicleta de ruta talla M [DEMO]'; si se repite,
+# Pide las claves de las cuentas de prueba (las mismas de T4-15). Hace una puja
+# real en la subasta 'Bicicleta de ruta talla M [DEMO]'; si se repite,
 # las pujas siguientes suben solas (siempre se lee el minimo actual).
 # =====================================================================
 param([string]$Api = "http://localhost:8080/api/v1")
@@ -17,13 +17,27 @@ param([string]$Api = "http://localhost:8080/api/v1")
 $ErrorActionPreference = "Stop"
 $fallos = 0; $total = 0
 
-function Llamar($metodo, $ruta, $sesion = $null, $cuerpo = $null) {
+function Llamar($metodo, $ruta, $sesion = $null, $cuerpo = $null, [bool]$csrf = $true) {
     $p = @{ Uri = "$Api$ruta"; Method = $metodo; UseBasicParsing = $true; ContentType = "application/json" }
-    if ($sesion) { $p.WebSession = $sesion }
-    if ($cuerpo -ne $null) { $p.Body = ($cuerpo | ConvertTo-Json -Compress) }
+    if (-not $sesion) {
+        $sesion = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+    }
+    # Evitar reutilizar una cabecera CSRF de una solicitud anterior.
+    [void]$sesion.Headers.Remove("X-CSRF-TOKEN")
+    $p.WebSession = $sesion
+    $p.TimeoutSec = 10
+    $p.ContentType = "application/json; charset=utf-8"
+    if ($metodo -in @("POST","PATCH","PUT","DELETE") -and $csrf) {
+        $token = Invoke-RestMethod -Uri "$Api/auth/csrf" -WebSession $sesion -TimeoutSec 10
+        if (-not $token.token) { throw "Token CSRF ausente." }
+        $p.Headers = @{ "X-CSRF-TOKEN" = $token.token }
+    }
+    if ($null -ne $cuerpo) {
+        $p.Body = [Text.Encoding]::UTF8.GetBytes(($cuerpo | ConvertTo-Json -Compress))
+    }
     try {
         $r = Invoke-WebRequest @p
-        return @{ Codigo = [int]$r.StatusCode; Texto = $r.Content }
+        return @{ Codigo = [int]$r.StatusCode; Texto = [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()) }
     } catch {
         $resp = $_.Exception.Response
         if (-not $resp) { throw "No hay respuesta de $Api. ¿Esta corriendo el backend?" }
@@ -81,14 +95,19 @@ Write-Host "=== C. Compradores (USER) ===" -ForegroundColor Cyan
 $c2 = Entrar "comprador2.demo@example.test" $claveUser
 $c1 = Entrar "comprador1.demo@example.test" $claveUser
 Prueba "Login comprador 2" $c2.Respuesta @(200)
+Prueba "Login comprador 1" $c1.Respuesta @(200)
+if ($c1.Respuesta.Codigo -ne 200 -or $c2.Respuesta.Codigo -ne 200) {
+    throw "No se pudieron autenticar ambos compradores."
+}
 $det = (Llamar "GET" "/auctions/$d3" $c2.Sesion).Texto | ConvertFrom-Json
 $minimo = [long]$det.minNextBid
 if (-not $minimo) { throw "El detalle de la subasta no trae minNextBid." }
-Prueba "Puja por debajo del minimo ($($minimo - 500))" (Llamar "POST" "/auctions/$d3/bids" $c2.Sesion @{ amount = $minimo - 500 }) @(409, 422)
+Prueba "Puja por debajo del minimo ($($minimo - 500))" (Llamar "POST" "/auctions/$d3/bids" $c2.Sesion @{ amount = $minimo - 500 }) @(409)
 Prueba "Puja valida del comprador 2 ($minimo)" (Llamar "POST" "/auctions/$d3/bids" $c2.Sesion @{ amount = $minimo }) @(201)
 Prueba "Comprador 1 repite el mismo monto ($minimo)" (Llamar "POST" "/auctions/$d3/bids" $c1.Sesion @{ amount = $minimo }) @(409)
 Prueba "Puja en subasta FINALIZADA" (Llamar "POST" "/auctions/$d1/bids" $c1.Sesion @{ amount = 5000000 }) @(409)
-Prueba "Puja con importe no entero" (Llamar "POST" "/auctions/$d4/bids" $c1.Sesion @{ amount = "abc" }) @(400, 422)
+Prueba "Puja sin CSRF" (Llamar "POST" "/auctions/$d1/bids" $c1.Sesion @{ amount = 5000000 } $false) @(403)
+Prueba "Puja con importe no entero" (Llamar "POST" "/auctions/$d4/bids" $c1.Sesion @{ amount = "abc" }) @(422)
 
 Write-Host "=== D. Administrador ===" -ForegroundColor Cyan
 $a = Entrar "admin.demo@example.test" $claveAdmin

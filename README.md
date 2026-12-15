@@ -1,8 +1,8 @@
 # SubastaWeb-AE-G-D
 
-Plataforma web de subastas: los usuarios publican artículos, un administrador los modera, los compradores pujan en tiempo real y, al vencer el plazo, el sistema cierra la subasta y muestra el ganador.
+Plataforma web de subastas: los usuarios publican artículos, un administrador los modera, los compradores pujan y consultan actualizaciones periodicas del precio y del historial y, al vencer el plazo, el sistema cierra la subasta y muestra el ganador.
 
-**Stack:** Vue 3 + Vite · Java 17 + Spring Boot 3 · PostgreSQL 16 (migraciones Flyway V1 a V6).
+**Stack:** Vue 3 + Vite · Java 17 + Spring Boot 3 · PostgreSQL 16 (migraciones Flyway V1 a V8).
 
 | Carpeta | Contenido |
 |---|---|
@@ -25,7 +25,7 @@ Probado en Windows con PowerShell. En Linux o Mac los comandos son equivalentes.
 | PostgreSQL (incluye `psql`, `pg_dump`, `pg_restore`, `pgbench`) | 16 | `psql --version` |
 | Java | 17 o superior | `java -version` |
 | Maven | 3.9 o superior | `mvn -v` |
-| Node.js | 20 o superior | `node -v` (en PowerShell usa `npm.cmd` si `npm` está bloqueado) |
+| Node.js | 22.12 o superior compatible con Vite | `node -v` (en PowerShell usa `npm.cmd` si `npm` está bloqueado) |
 | Git | cualquiera | `git --version` |
 
 ### 2. Base de datos de demo
@@ -36,11 +36,11 @@ cd SubastaWeb-AE-G-D
 powershell -ExecutionPolicy Bypass -File base-de-datos\scripts\inicializar_demo_T4-15.ps1
 ```
 
-La primera vez, el script crea la base `subastaweb_demo` y se detiene, porque las tablas las crea **Flyway** al arrancar el backend. Haz el paso 3 una vez y vuelve a ejecutar el script. La segunda vez:
+Ejecuta los comandos desde la raiz del repositorio, salvo cuando se indique otra carpeta. La primera vez, el script crea la base `subastaweb_demo` y se detiene, porque las tablas las crea **Flyway** al arrancar el backend. Haz el paso 3 una vez y vuelve a ejecutar el script. La segunda vez:
 
 1. Carga las semillas de demo y te pide las claves de las cuentas de prueba.
 2. Hace un respaldo con `pg_dump` en `Documentos\SubastaWeb_respaldos`.
-3. Restaura ese respaldo en `subastaweb_demo_restaurada` y comprueba que no hay diferencias.
+3. Restaura ese respaldo en una base nueva con sufijo de restauracion y fecha y compara los conteos de las entidades principales.
 
 ### 3. Backend
 
@@ -52,13 +52,13 @@ $env:DB_PASSWORD = Read-Host "Clave de postgres"
 mvn spring-boot:run
 ```
 
-Queda en `http://localhost:8080`. Flyway aplica V1 a V6 la primera vez. El job de cierre corre cada 30 segundos (`app.closing.interval-ms`).
+Queda en `http://localhost:8080`. Flyway aplica V1 a V8 la primera vez. El job de cierre corre cada 30 segundos (`app.closing.interval-ms`).
 
 ### 4. Frontend
 
 ```powershell
 cd frontend
-npm.cmd install
+npm.cmd ci
 # si existe frontend\.env.local, debe tener VITE_USAR_MOCK=false
 npm.cmd run dev
 ```
@@ -77,6 +77,18 @@ Comprueba la base de datos (migraciones y auditoría T4-16 sin errores P0), la A
 
 ---
 
+
+### Alcance del respaldo
+
+El respaldo PostgreSQL incluye los datos y el esquema de la base.
+Los archivos de imagen almacenados en STORAGE_DIR deben respaldarse
+por separado, conservando su correspondencia con auction_images.
+La comparacion de conteos del inicializador no constituye por si sola
+una verificacion completa de todos los datos restaurados.
+
+Las cuentas y claves de demostracion son exclusivamente de prueba.
+No deben reutilizarse en un entorno de produccion.
+
 ## Datos de demo (T4-15)
 
 Todas las cuentas usan el dominio `@example.test`. Son solo de prueba y quedan separadas de cualquier cuenta real. Las claves se eligen al cargar las semillas y no se guardan en el repositorio.
@@ -92,7 +104,7 @@ Todas las cuentas usan el dominio `@example.test`. Son solo de prueba y quedan s
 |---|---|---|
 | Portatil Lenovo ThinkPad T480 [DEMO] | FINALIZADA | Resultado con ganador: Postor 1 con 1.020.000 |
 | Lampara de escritorio vintage [DEMO] | FINALIZADA | Resultado "Sin ofertas" |
-| Bicicleta de ruta talla M [DEMO] | ACTIVA (72 h) | Pujas en vivo; líder 470.000 |
+| Bicicleta de ruta talla M [DEMO] | ACTIVA (72 h) | Actualizacion periodica de pujas; lider inicial 470.000 |
 | Guitarra acustica Yamaha C40 [DEMO] | ACTIVA (48 h) | Primera puja (mínimo = precio inicial) |
 | Coleccion de libros de programacion [DEMO] | PENDIENTE_REVISION | Moderación por el ADMIN |
 | Audifonos inalambricos Sony [DEMO] | RECHAZADA | Editar y reenviar |
@@ -104,7 +116,7 @@ Todas las cuentas usan el dominio `@example.test`. Son solo de prueba y quedan s
 3. Entra como `comprador2.demo`, abre la bicicleta y puja el mínimo que indica la pantalla. Intenta pujar menos y mira el rechazo.
 4. Entra como `usuario.demo` (el vendedor): no puede pujar en su propia subasta. Edita la de audífonos rechazada y reenvíala.
 5. Entra como `admin.demo`: aprueba la colección de libros. Pasa a ACTIVA con su hora de fin.
-6. Al vencer una subasta ACTIVA, el job la cierra en menos de 30 segundos y el resultado aparece.
+6. Al vencer una subasta ACTIVA, el job procesa su cierre en un ciclo posterior y el resultado aparece.
 
 ## Pruebas
 
@@ -112,7 +124,7 @@ Todas las cuentas usan el dominio `@example.test`. Son solo de prueba y quedan s
 |---|---|
 | Backend (H2) | `cd backend` → `mvn test` |
 | Frontend | `cd frontend` → `npm.cmd test` |
-| Regresión de base de datos T4-17 (moderación, pujas, 100 pujas simultáneas, doble cierre) | `base-de-datos\pruebas\regresion_bd_T4-17.ps1 -BaseDatos subastaweb_prueba` (base nueva con V1 a V6) |
+| Regresión de base de datos T4-17 (moderación, pujas, 100 pujas simultáneas, doble cierre) | `base-de-datos\pruebas\regresion_bd_T4-17.ps1 -BaseDatos subastaweb_prueba` (base nueva con V1 a V8) |
 | API por rol T4-17 (visitante, USER, vendedor, ADMIN) | `base-de-datos\pruebas\api_roles_T4-17.ps1` (backend corriendo con la base de demo) |
 | Auditoría de integridad T4-16 (ganador, fechas, cierre) | `psql -d subastaweb_demo -f base-de-datos/migraciones/auditoria_integridad_T4-16.sql` |
 
@@ -124,6 +136,6 @@ La estrategia de bloqueo de pujas y el cierre están en `base-de-datos/docs/estr
 |---|---|
 | `npm.ps1 no se puede cargar` | Usa `npm.cmd` en lugar de `npm` |
 | `psql` no se reconoce | Abre una terminal nueva o agrega `C:\Program Files\PostgreSQL\16\bin` al PATH |
-| El backend no arranca: `Schema-validation` | La base no tiene V1 a V6: arranca contra una base vacía para que Flyway las aplique |
+| El backend no arranca: `Schema-validation` | La base no tiene V1 a V8: arranca contra una base vacía para que Flyway las aplique |
 | El frontend muestra datos simulados | Pon `VITE_USAR_MOCK=false` en `frontend\.env.local` y reinicia `npm.cmd run dev` |
 | Una subasta vencida sigue ACTIVA | El job corre cada 30 s; espera o revisa el log del backend (`Subastas cerradas: N`) |

@@ -670,3 +670,58 @@ export const rechazarSolicitudAdmin = usarMock ? rechazarAdminMock : rechazarAdm
 export const obtenerHistorialModeracion = usarMock ? historialModeracionMock : historialModeracionReal
 export const obtenerCatalogoPublico = usarMock ? catalogoPublicoMock : catalogoPublicoReal
 export const obtenerDetallePublico = usarMock ? detallePublicoMock : detallePublicoReal
+/** Consulta administrativa de solo lectura, independiente de la bandeja pendiente. */
+export async function consultarHistorialAdminPorId(id) {
+  const identificador = String(id).trim()
+
+  if (!/^[1-9]\d{0,18}$/.test(identificador)) {
+    throw new ErrorApi(422, {
+      code: 'VALIDATION_ERROR',
+      message: 'Introduce un identificador de subasta válido.'
+    })
+  }
+
+  if (usarMock) {
+    const subasta = [
+      ...PENDIENTES_ADMIN_MOCK,
+      ...MIS_SUBASTAS_MOCK,
+      ...CATALOGO_PUBLICO_MOCK
+    ].find(item => String(item.id) === identificador)
+
+    if (!subasta) {
+      throw new ErrorApi(404, {
+        code: 'NOT_FOUND',
+        message: 'La subasta no existe.'
+      })
+    }
+
+    return {
+      auctionId: subasta.id,
+      title: subasta.title,
+      status: subasta.status,
+      decisiones: [...(HISTORIAL_MODERACION_MOCK[subasta.id] || [])]
+        .sort((a, b) => b.reviewRound - a.reviewRound)
+    }
+  }
+
+  const respuesta = await pedir('GET', `/admin/auctions/${encodeURIComponent(identificador)}/reviews`)
+
+  if (!Array.isArray(respuesta?.decisions) ||
+      String(respuesta.auctionId) !== identificador) {
+    throw new Error('Respuesta de historial inválida.')
+  }
+
+  return {
+    auctionId: respuesta.auctionId,
+    title: respuesta.title,
+    status: respuesta.status,
+    decisiones: respuesta.decisions.map(r => ({
+      reviewRound: r.reviewRound,
+      reviewedVersion: r.reviewedVersion,
+      decision: r.decision,
+      reason: r.reason,
+      moderatorName: r.admin?.fullName,
+      decidedAt: r.reviewedAt
+    })).sort((a, b) => b.reviewRound - a.reviewRound)
+  }
+}
