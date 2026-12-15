@@ -36,9 +36,8 @@ const rutas = [
   {
     path: '/mis-ofertas',
     name: 'mis-ofertas',
-    component: PantallaPendiente,
-    props: { titulo: 'Mis ofertas', tarea: 'Sprint 3' },
-    meta: { requiereSesion: true },
+    component: () => import('../views/MisOfertasView.vue'),
+    meta: { requiereSesion: true, rol: 'USER' },
   },
   {
     path: '/perfil',
@@ -51,6 +50,12 @@ const rutas = [
     path: '/admin',
     name: 'admin',
     component: () => import('../views/BandejaAdminView.vue'),
+    meta: { requiereSesion: true, rol: 'ADMIN' },
+  },
+  {
+    path: '/admin/usuarios',
+    name: 'admin-usuarios',
+    component: () => import('../views/UsuariosAdminView.vue'),
     meta: { requiereSesion: true, rol: 'ADMIN' },
   },
   { path: '/403', name: 'prohibido', component: () => import('../views/ProhibidoView.vue') },

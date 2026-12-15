@@ -124,6 +124,29 @@ const PENDIENTES_ADMIN_MOCK = [
   },
 ]
 
+const HISTORIAL_MODERACION_MOCK = {
+  201: [
+    {
+      id: 'h-201-1',
+      reviewRound: 1,
+      decision: 'RECHAZADA',
+      reason: 'La foto principal mostraba poca iluminación y faltaba indicar el estado de las cuerdas.',
+      moderatorName: 'Moderador Demo',
+      decidedAt: '2026-11-28T16:20:00Z',
+    },
+  ],
+  103: [
+    {
+      id: 'h-103-1',
+      reviewRound: 1,
+      decision: 'RECHAZADA',
+      reason: 'La descripción necesita más detalles sobre el modelo, estado de la batería y accesorios incluidos.',
+      moderatorName: 'Moderador Demo',
+      decidedAt: '2026-11-26T10:15:00Z',
+    },
+  ],
+}
+
 // Catálogo público simulado (solo ACTIVA y FINALIZADA)
 const CATALOGO_PUBLICO_MOCK = [
   {
@@ -384,7 +407,6 @@ async function aprobarAdminMock(id) {
   actual.startsAt = ahora.toISOString()
   actual.endsAt = fin.toISOString()
 
-  // Al aprobar, pasa al catálogo público como ACTIVA
   CATALOGO_PUBLICO_MOCK.unshift({
     ...actual,
     currentPrice: actual.startingPrice,
@@ -439,7 +461,36 @@ async function rechazarAdminMock(id, reason) {
   return { ...actual }
 }
 
-async function catalogoPublicoMock({ page = 1, size = 6, categoryId = '', status = '' } = {}) {
+async function historialModeracionMock(auctionId) {
+  await pausa(200)
+  const idNum = Number(auctionId)
+  const previos = HISTORIAL_MODERACION_MOCK[idNum] || []
+  const encontrada =
+    PENDIENTES_ADMIN_MOCK.find((s) => s.id === idNum) ||
+    MIS_SUBASTAS_MOCK.find((s) => s.id === idNum) ||
+    CATALOGO_PUBLICO_MOCK.find((s) => s.id === idNum)
+
+  const lista = [...previos]
+  if (encontrada && encontrada.status === 'RECHAZADA' && encontrada.rejectionReason) {
+    const yaIncluida = lista.some(
+      (r) => Number(r.reviewRound) === Number(encontrada.reviewRound || 1) && r.decision === 'RECHAZADA'
+    )
+    if (!yaIncluida) {
+      lista.push({
+        id: `h-${idNum}-${encontrada.reviewRound || 1}`,
+        reviewRound: encontrada.reviewRound || 1,
+        decision: 'RECHAZADA',
+        reason: encontrada.rejectionReason,
+        moderatorName: 'Moderador Demo',
+        decidedAt: encontrada.createdAt || new Date().toISOString(),
+      })
+    }
+  }
+
+  return lista.sort((a, b) => Number(b.reviewRound || 0) - Number(a.reviewRound || 0))
+}
+
+async function catalogoPublicoMock({ page = 1, size = 6, categoryId = '', status = '', q = '' } = {}) {
   await pausa(250)
   // Regla DoD: Visitante ve solo ACTIVA o FINALIZADA, nunca pendientes ni rechazadas
   let visibles = CATALOGO_PUBLICO_MOCK.filter(
@@ -451,6 +502,12 @@ async function catalogoPublicoMock({ page = 1, size = 6, categoryId = '', status
   }
   if (status === 'ACTIVA' || status === 'FINALIZADA') {
     visibles = visibles.filter((s) => s.status === status)
+  }
+
+  const texto = (q || '').trim().toLowerCase()
+  if (texto) {
+    visibles = visibles.filter((s) =>
+      (s.title || '').toLowerCase().includes(texto))
   }
 
   const totalItems = visibles.length
@@ -468,10 +525,7 @@ async function catalogoPublicoMock({ page = 1, size = 6, categoryId = '', status
   }
 }
 
-// GET /categories (público) -> [{ id, name }]
 const categoriasReal = () => pedir('GET', '/categories')
-
-// POST /auctions -> 201 { id, title, ..., status: 'PENDIENTE_REVISION' }
 const enviarReal = (datos) => pedir('POST', '/auctions', construirFormulario(datos))
 
 // Una misma solicitud puede cambiar de imagen mientras la página sigue abierta.
@@ -484,7 +538,6 @@ export function imagenDeRevision(item) {
 // GET /auctions/mine -> 200 [...] (requiere sesión USER)
 const misSolicitudesReal = () => pedir('GET', '/auctions/mine')
 
-// PATCH /auctions/{id} + POST /auctions/{id}/resubmit (HU-06)
 async function editarYReenviarReal(id, datos) {
   const payload = {
     title: datos.title.trim(),
@@ -514,10 +567,8 @@ export function reenviarGuardada(id, version) {
   return pedir('POST', `/auctions/${id}/resubmit${query}`)
 }
 
-// GET /admin/auctions/pending -> 200 [...] (requiere sesión ADMIN)
 const pendientesAdminReal = () => pedir('GET', '/admin/auctions/pending')
 
-// POST /admin/auctions/{id}/review (HU-08)
 const aprobarAdminReal = (id, contentVersion, reviewRound) =>
   pedir('POST', `/admin/auctions/${id}/review`, {
     decision: 'APROBAR',
@@ -534,24 +585,46 @@ const rechazarAdminReal = (id, reason, contentVersion, reviewRound) =>
     contentVersion,
   })
 
-// GET /auctions?page=&size=&categoryId=&status= -> 200 (público, HU-09)
-async function catalogoPublicoReal({ page = 1, size = 6, categoryId = '', status = '' } = {}) {
+async function historialModeracionReal(auctionId) {
+  const resp = await pedir('GET', `/admin/auctions/${encodeURIComponent(auctionId)}/reviews`)
+  if (!Array.isArray(resp?.decisions)) {
+    throw new Error('Respuesta de historial no valida.')
+  }
+  return resp.decisions.map((r) => ({
+    id: `${auctionId}-${r.reviewRound}`,
+    reviewRound: r.reviewRound,
+    reviewedVersion: r.reviewedVersion,
+    decision: r.decision,
+    reason: r.reason,
+    moderatorName: r.admin?.fullName,
+    decidedAt: r.reviewedAt,
+  })).sort((a, b) => Number(b.reviewRound) - Number(a.reviewRound))
+}
+
+async function catalogoPublicoReal({ page = 1, size = 6, categoryId = '', status = '', q = '' } = {}) {
   const params = new URLSearchParams()
   params.set('page', String(Math.max(0, Number(page) - 1)))
   params.set('size', String(size))
   if (categoryId) params.set('categoryId', String(categoryId))
   if (status === 'ACTIVA' || status === 'FINALIZADA') params.set('status', status)
+  const texto = (q || '').trim()
+  if (texto) params.set('q', texto)
 
   const resp = await pedir('GET', `/auctions?${params.toString()}`)
   const crudos = Array.isArray(resp) ? resp : resp?.items || resp?.content || []
   // Filtro defensivo en frontend para garantizar el DoD: nunca mostrar PENDIENTE_REVISION ni RECHAZADA
-  const items = crudos.filter((s) => s.status === 'ACTIVA' || s.status === 'FINALIZADA')
+  const visibles = crudos.filter((s) => s.status === 'ACTIVA' || s.status === 'FINALIZADA')
+
+  const totalItems = Number(resp?.totalItems ?? resp?.totalElements ?? visibles.length)
+  const totalPages = Math.max(1, Number(resp?.totalPages || Math.ceil(totalItems / size) || 1))
+  const items = visibles.length > size ? visibles.slice(0, size) : visibles
+
   return {
     items,
     page: Number(resp?.page ?? (Number(page) - 1)) + 1,
     size: Number(resp?.size || size),
-    totalItems: Number(resp?.totalItems ?? resp?.totalElements ?? items.length),
-    totalPages: Math.max(1, Number(resp?.totalPages || Math.ceil(items.length / size) || 1)),
+    totalItems,
+    totalPages,
   }
 }
 
@@ -582,7 +655,6 @@ async function detallePublicoMock(id) {
   return sanitizarDetallePublico(sincronizarConPujasMock(encontrada))
 }
 
-// GET /auctions/{id} -> 200 (público, solo ACTIVA o FINALIZADA)
 async function detallePublicoReal(id) {
   const resp = await pedir('GET', `/auctions/${encodeURIComponent(id)}`)
   return sanitizarDetallePublico(resp)
@@ -595,5 +667,6 @@ export const editarYReenviarSolicitud = usarMock ? editarYReenviarMock : editarY
 export const obtenerPendientesAdmin = usarMock ? pendientesAdminMock : pendientesAdminReal
 export const aprobarSolicitudAdmin = usarMock ? aprobarAdminMock : aprobarAdminReal
 export const rechazarSolicitudAdmin = usarMock ? rechazarAdminMock : rechazarAdminReal
+export const obtenerHistorialModeracion = usarMock ? historialModeracionMock : historialModeracionReal
 export const obtenerCatalogoPublico = usarMock ? catalogoPublicoMock : catalogoPublicoReal
 export const obtenerDetallePublico = usarMock ? detallePublicoMock : detallePublicoReal
