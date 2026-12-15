@@ -89,3 +89,16 @@ Registrar para HITO-S4:
 | Rol | Responsable | Fecha | Aprobado |
 | --- | --- | --- | --- |
 | PO-02 | PO-02 | | [ ] |
+## Resultado de la validación técnica y funcional — 15/12/2026
+
+Producto registró la [aceptación definitiva del alcance funcional](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7742004714).
+
+Se acreditan 170/170 pruebas backend, 83/83 frontend y 21/21 comprobaciones móviles complementarias. La revisión incluye permisos, moderación, sustitución de imagen, pujas, concurrencia, cierre y resultados.
+
+Se conservan los escenarios de demostración originales como guion. La evidencia técnica no se presenta como una nueva sesión formal de demostración ante todos los responsables.
+
+El vencimiento controlado utiliza una preparación artificial independiente del recorrido de registro y moderación. No se atribuye a esa preparación una aprobación real.
+
+La verificación de semillas, respaldo, restauración y auditoría se documenta en las tarjetas T4-15 a T4-18.
+
+Se mantienen pendientes las firmas individuales y la ratificación de estabilización de SM-01.

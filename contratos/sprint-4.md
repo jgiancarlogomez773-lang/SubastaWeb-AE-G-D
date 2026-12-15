@@ -25,7 +25,7 @@
 
 ### HU-15 — Mis ofertas
 **Historia:** Como usuario, quiero consultar mis ofertas registradas.  
-**Prioridad:** Debería · **RF:** RF-CLI-01 · **CONDICIONAL** (inclusion autorizada por PO-02 el 15/12/2026, sujeta a validacion tecnica y ausencia de bloqueantes P0)
+**Prioridad:** Debería · **RF:** RF-CLI-01 · **INCLUIDA** (alcance funcional aceptado por [PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7742004714) el 15/12/2026)
 **Tareas vinculadas:** T4-05, T4-11.
 
 **Criterios de aceptación**
@@ -34,7 +34,7 @@
 
 ### HU-16 — Filtros de catálogo
 **Historia:** Como visitante, quiero filtrar subastas aprobadas.  
-**Prioridad:** Debería · **RF:** RF-CAT-03 · **CONDICIONAL** (inclusion autorizada por PO-02 el 15/12/2026, sujeta a validacion tecnica y ausencia de bloqueantes P0)
+**Prioridad:** Debería · **RF:** RF-CAT-03 · **INCLUIDA** (alcance funcional aceptado por [PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7742004714) el 15/12/2026)
 **Tareas vinculadas:** T4-06, T4-12.
 
 **Criterios de aceptación**
@@ -43,7 +43,7 @@
 
 ### HU-17 — Historial de moderación
 **Historia:** Como administrador, quiero auditar decisiones anteriores.  
-**Prioridad:** Debería · **RF:** RF-MOD-05 · **CONDICIONAL** (inclusion autorizada por PO-02 el 15/12/2026, sujeta a validacion tecnica y ausencia de bloqueantes P0)
+**Prioridad:** Debería · **RF:** RF-MOD-05 · **INCLUIDA** (alcance funcional aceptado por [PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7742004714) el 15/12/2026)
 **Tareas vinculadas:** T4-07, T4-13.
 
 **Criterios de aceptación**
@@ -52,7 +52,7 @@
 
 ### HU-18 — Administración de usuarios
 **Historia:** Como administrador, quiero consultar las cuentas registradas.  
-**Prioridad:** Debería · **RF:** RF-ADM-01 · **CONDICIONAL** (inclusion autorizada por PO-02 el 15/12/2026, sujeta a validacion tecnica y ausencia de bloqueantes P0)
+**Prioridad:** Debería · **RF:** RF-ADM-01 · **INCLUIDA** (alcance funcional aceptado por [PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7742004714) el 15/12/2026)
 **Tareas vinculadas:** T4-08, T4-14.
 
 **Criterios de aceptación**
@@ -65,10 +65,10 @@
 | Método | Ruta (prefijo /api/v1) | Actor | Operación | HU | HTTP |
 | --- | --- | --- | --- | --- | --- |
 | GET | /auctions/{id}/result | Público | Resultado final o aún activo | HU-14 | 200 / 404 / 409 |
-| GET | /bids/mine | USER (opcional) | Mis ofertas | HU-15 | 200 / 401 |
+| GET | /bids/mine | USER | Mis ofertas | HU-15 | 200 / 401 / 403 |
 | GET | /auctions | Público | Catálogo aprobado | HU-09,HU-16 | 200 |
-| GET | /admin/auctions/{id}/reviews | ADMIN (opcional) | Historial administrativo | HU-17 | 200 / 403 |
-| GET | /admin/users | ADMIN (opcional) | Listado usuarios | HU-18 | 200 / 403 |
+| GET | /admin/auctions/{id}/reviews | ADMIN | Historial administrativo | HU-17 | 200 / 401 / 403 / 404 |
+| GET | /admin/users | ADMIN | Listado usuarios | HU-18 | 200 / 401 / 403 / 422 |
 
 ## 4. Contratos JSON esenciales
 
@@ -95,8 +95,8 @@
 | Equipo | Integrantes | Entrega mínima del sprint |
 | --- | --- | --- |
 | Diseño | D01 | T4-01 Diseño pantalla resultado y estado sin ofertas; T4-02 Revisión accesibilidad y consistencia del MVP |
-| Frontend (Vue 3) | D02, D03, D04 | T4-03 Vista Vue ganador / sin ganador; T4-04 Integración y revisión visual del recorrido P0; T4-05 Vista Mis ofertas (condicional); T4-06 Filtros de catálogo Vue (condicional); T4-07 Historial de moderación UI (condicional); T4-08 Listado de usuarios ADMIN (condicional) |
-| Backend (Spring Boot) | D05, D06, D07 | T4-09 API resultado final y anonimización; T4-10 Endurecimiento de API y errores P0; T4-11 GET /bids/mine (condicional); T4-12 GET catálogo con filtros (condicional); T4-13 GET historial ADMIN (condicional); T4-14 GET usuarios ADMIN (condicional) |
+| Frontend (Vue 3) | D02, D03, D04 | T4-03 Vista Vue ganador / sin ganador; T4-04 Integración y revisión visual del recorrido P0; T4-05 Vista Mis ofertas (incluida); T4-06 Filtros de catálogo Vue (incluida); T4-07 Historial de moderación UI (incluida); T4-08 Listado de usuarios ADMIN (incluida) |
+| Backend (Spring Boot) | D05, D06, D07 | T4-09 API resultado final y anonimización; T4-10 Endurecimiento de API y errores P0; T4-11 GET /bids/mine (incluida); T4-12 GET catálogo con filtros (incluida); T4-13 GET historial ADMIN (incluida); T4-14 GET usuarios ADMIN (incluida) |
 | Base de datos / QA | D08, D09 | T4-15 Semillas de demo y respaldo de release; T4-16 Auditar integridad winner y fechas; T4-17 E2E y regresión de cierre, pujas y seguridad; T4-18 Entorno demostración, README y smoke test |
 | Producto | PO-01, PO-02 | G4-01 Priorizar entrega final y decidir extras; G4-02 Planificar demo y validación final |
 | Scrum | SM-01 | G4-03 Gestionar estabilización y despliegue |
@@ -127,3 +127,48 @@
 | --- | --- | --- |
 | 13/12/2026 | Códigos estables completados con los que ya usa la API (`INVALID_CREDENTIALS`, `EMAIL_ALREADY_REGISTERED`, `AUCTION_CONFLICT`, `MODERATION_CONFLICT`, `VALIDATION_ERROR`). | PO-01 |
 | 15/12/2026 | Inclusion de HU-15, HU-16, HU-17 y HU-18, condicionada a validacion tecnica, seguridad, integridad y trazabilidad. [Decision oficial](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7722473881). No implica aceptacion final ni merge automatico. | PO-02 |
+| 15/12/2026 | Aceptación funcional definitiva de HU-14 a HU-18. Se confirma la inclusión de los extras. | [PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7742004714) |
+
+## 11. Reconciliación técnica y aceptación funcional del MVP — 15/12/2026
+
+La integración reconciliada de los Sprints 1 a 3 se incorporó mediante el PR #137. El alcance funcional completo se integró mediante los PR #138 y #139. El PR #140 consolidó las evidencias móviles y el plan de estabilización.
+
+Producto registró la [aceptación definitiva del alcance funcional](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7742004714), conforme a las [facultades autorizadas a PO-02](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7686572124). El registro fue realizado por Dan con autorización expresa de PO-02.
+
+Evidencia consolidada:
+
+- [Informe técnico](../Docs/Evidencias_Entrega_MVP/INFORME_TECNICO.md).
+- [Resultados de backend](../Docs/Evidencias_Entrega_MVP/backend-resultados.csv).
+- [Índice visual](../Docs/Evidencias_Entrega_MVP/INDICE_VISUAL.md).
+- [Validación móvil](../Docs/Evidencias_Entrega_MVP/movil/README.md).
+- [Trazabilidad contractual](../Docs/Evidencias_Entrega_MVP/TRAZABILIDAD_CONTRATOS.md).
+
+La regresión consolidada registra 170/170 pruebas backend y 83/83 frontend. El recorrido móvil acredita 21/21 comprobaciones complementarias. No se presenta la suma de ejecuciones repetidas como cobertura única.
+
+La aceptación funcional de Producto no sustituye las firmas individuales de la sección 9. Se mantienen las casillas contractuales originales pendientes de formalización y las fechas históricas sin alteración.
+
+### Evidencia específica de S4
+
+HU-14 a HU-18 forman parte del alcance funcional aceptado.
+
+HU-14: resultado con ganador, sin ofertas y ausencia de ganador anticipado.
+HU-15: aislamiento de ofertas por identidad autenticada.
+HU-16: filtros públicos, paginación y resultados vacíos.
+HU-17: historial de decisiones por ronda y restricciones ADMIN.
+HU-18: listado administrativo, control de rol y ausencia de hashes de contraseña.
+
+La evidencia combina pruebas automáticas, API real, navegador, PostgreSQL y validación móvil.
+
+El recorrido integral y el cierre con vencimiento controlado son escenarios complementarios, no una única ejecución continua desde el registro hasta el vencimiento natural.
+
+El respaldo SQL no incluye por sí solo los archivos físicos de imágenes. La aceptación funcional no acredita una nueva demostración formal ante todos los responsables.
+
+### Correspondencia HTTP verificada
+
+AdminQueryIntegrationTest y MyBidIntegrationTest acreditan:
+
+- GET /bids/mine: 200 para USER, 401 sin sesión y 403 para ADMIN.
+- GET /admin/auctions/{id}/reviews: 200 para ADMIN, 401 sin sesión, 403 para USER y 404 para identificadores inexistentes o rutas no válidas.
+- GET /admin/users: 200 para ADMIN, 401 sin sesión, 403 para USER y 422 ante paginación inválida.
+
+Se documenta el comportamiento implementado y verificado, sin introducir cambios funcionales.

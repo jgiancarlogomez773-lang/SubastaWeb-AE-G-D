@@ -95,3 +95,15 @@ D03 y D08 · S3-F09 (#8, #49, #52). La atribución histórica de la carrera a ot
 ## Cierre documental local · 14/12/2026
 
 [D09 · PO-02, 14/12/2026](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7695306970). Se acepta E16 y se cierran localmente EN-12 y G3-02. La prohibición de reintentos se aplica al código de SubastaWeb. Se acepta el riesgo de repetición por el transporte incluso si la primera puja quedó registrada. D03 sigue vigente ante un 409 por mínimo insuficiente. Se mantienen las reglas de comunicación incierta y la implementación actual. La verificación de los enlaces del hito es documental y no implica el cierre remoto de T3-18. Véase la [certificación y evidencia de aceptación](Certificacion_Tecnica_273_MVP.md).
+
+## Reconciliación integrada — 15/12/2026
+
+El mensaje histórico de carrera perdida de la sección 2 queda sustituido por D03:
+
+> El importe ya no alcanza el mínimo vigente. Revisa el precio y el historial antes de volver a ofertar.
+
+EN-12 conserva el mensaje de incertidumbre y la ausencia de reintento automático por la aplicación. D09 acepta el riesgo residual de repetición por el transporte.
+
+La integración mediante PR #137 y la regresión posterior de PR #139 acreditan las decisiones. Las tarjetas T3-17 (#65), T3-18 (#66) y el seguimiento EN-03 (#118) están cerrados.
+
+[Certificación técnica](Certificacion_Tecnica_273_MVP.md) · [Aceptación funcional de Producto](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7742004714).
