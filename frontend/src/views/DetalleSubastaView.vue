@@ -35,7 +35,8 @@ const moneda = new Intl.NumberFormat('es-CO', {
 
 const plazo = computed(() => cerrada.value ? 0 : restante(subasta.value, ahora.value))
 const tiempoVencido = computed(() => plazo.value === 0)
-const estadoVisible = computed(() => tiempoVencido.value ? 'FINALIZADA' : subasta.value.status)
+const pendienteCierre = computed(() => subasta.value.status === 'ACTIVA' && tiempoVencido.value)
+const estadoVisible = computed(() => pendienteCierre.value ? 'PENDIENTE_CIERRE' : subasta.value.status)
 const hayOfertas = computed(() => subasta.value.minNextBid > subasta.value.currentPrice)
 const ofertasVisibles = computed(() =>
   mostrarTodoHistorial.value ? historialOfertas.value : historialOfertas.value.slice(0, 5)
@@ -226,7 +227,7 @@ onBeforeUnmount(() => {
             class="insignia-estado"
             :class="estadoVisible === 'ACTIVA' ? 'estado-activa' : 'estado-finalizada'"
           >
-            {{ estadoVisible === 'ACTIVA' ? 'Activa' : 'Finalizada' }}
+            {{ pendienteCierre ? 'Cierre pendiente' : estadoVisible === 'ACTIVA' ? 'Activa' : 'Finalizada' }}
           </span>
         </div>
 
@@ -274,11 +275,11 @@ onBeforeUnmount(() => {
           />
 
           <router-link
-            v-if="estadoVisible === 'FINALIZADA'"
+            v-if="pendienteCierre || estadoVisible === 'FINALIZADA'"
             :to="{ path: `/subastas/${subasta.id}/resultado` }"
             class="btn-primario enlace-resultado"
           >
-            Ver resultado de la subasta
+            {{ pendienteCierre ? 'Comprobar resultado' : 'Ver resultado de la subasta' }}
           </router-link>
         </div>
 

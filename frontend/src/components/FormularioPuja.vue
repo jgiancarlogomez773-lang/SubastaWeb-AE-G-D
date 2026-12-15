@@ -28,6 +28,13 @@ const enviando = ref(false)
 const errorValidacion = computed(() => validarMontoLocal(montoCop(montoInput.value)))
 const alertaServidor = ref(null)
 const ultimoAceptado = ref(null)
+// T4-04 (#127, MariA-00001): el recibo no es una nueva entrada.
+// Mantener la validación para bloquear el reenvío, incluso si falla la recarga.
+const errorVisible = computed(() =>
+  alertaServidor.value?.tipo === 'exito' && montoCop(montoInput.value) === ultimoAceptado.value
+    ? ''
+    : errorValidacion.value
+)
 const propiedad = ref('pendiente')
 const reintento = ref(0)
 let contexto = 0
@@ -192,8 +199,14 @@ async function manejarEnvio() {
       <strong>{{ alertaServidor.texto }}</strong>
     </div>
     <div v-if="estaFinalizada" class="alerta-estado alerta-cerrada" role="status">
-      <strong>Subasta finalizada</strong>
-      <span>Esta subasta ya terminó; no se aceptan más ofertas.</span>
+      <template v-if="subasta.status === 'FINALIZADA'">
+        <strong>Subasta finalizada</strong>
+        <span>Esta subasta ya terminó; no se aceptan más ofertas.</span>
+      </template>
+      <template v-else>
+        <strong>El plazo terminó. No se aceptan más ofertas.</strong>
+        <span>El resultado está pendiente de confirmación.</span>
+      </template>
     </div>
 
     <div v-else-if="!tieneSesion" class="alerta-estado alerta-aviso" role="status">
@@ -233,9 +246,9 @@ async function manejarEnvio() {
           v-model="montoInput"
           type="text"
           inputmode="numeric"
-          :aria-describedby="errorValidacion ? 'minimo-cop error-cop' : 'minimo-cop'"
+          :aria-describedby="errorVisible ? 'minimo-cop error-cop' : 'minimo-cop'"
           :disabled="formularioBloqueado"
-          :aria-invalid="Boolean(errorValidacion || alertaServidor?.tipo === '422' || alertaServidor?.tipo === '409')"
+          :aria-invalid="Boolean(errorVisible || alertaServidor?.tipo === '422' || alertaServidor?.tipo === '409')"
           class="campo-oferta"
           @input="limpiarMensajes"
         />
@@ -245,8 +258,8 @@ async function manejarEnvio() {
         Mínimo <strong>{{ moneda.format(montoMinimo) }} COP</strong> ({{ referenciaMinimoTexto }}).
       </p>
 
-      <p v-if="errorValidacion" id="error-cop" class="mensaje-validacion" role="alert">
-        {{ errorValidacion }}
+      <p v-if="errorVisible" id="error-cop" class="mensaje-validacion" role="alert">
+        {{ errorVisible }}
       </p>
 
       <div class="atajos-incremento" role="group" aria-label="Incrementos rápidos">
@@ -282,7 +295,7 @@ async function manejarEnvio() {
         :class="{ 'btn-finalizada': estaFinalizada }"
         :disabled="formularioBloqueado || Boolean(errorValidacion)"
       >
-        <template v-if="estaFinalizada">Subasta finalizada</template>
+        <template v-if="estaFinalizada">{{ subasta.status === 'FINALIZADA' ? 'Subasta finalizada' : 'Plazo terminado' }}</template>
         <template v-else-if="enviando">Enviando oferta…</template>
         <template v-else>Ofertar</template>
       </button>

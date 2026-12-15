@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { setImmediate as esperar } from 'node:timers/promises'
 import { build } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { createRenderer, nextTick } from 'vue'
+import { createRenderer, h, nextTick, ref } from 'vue'
 import { routeLocationKey, routerKey } from 'vue-router'
 
 // Compilar los componentes y sus servicios en memoria, sin servidor ni mocks de la demo.
@@ -20,6 +20,7 @@ const [bundle] = await build({
     load(id) {
       if (id === entrada) return `
         export { default as Detalle } from '/src/views/DetalleSubastaView.vue'
+        export { default as Resultado } from '/src/views/ResultadoSubasta.vue'
         export { sesion } from '/src/stores/sesion.js'
         export { default as MisSubastas } from '/src/views/MisSubastasView.vue'
         export { default as Bandeja } from '/src/views/BandejaAdminView.vue'
@@ -32,7 +33,7 @@ const [bundle] = await build({
     rolldownOptions: { input: entrada } },
 })
 const codigo = bundle.output.find(item => item.type === 'chunk').code
-const { Detalle, sesion, MisSubastas, Bandeja, Prohibido, imagenDeRevision, reenviarGuardada } =
+const { Detalle, Resultado, sesion, MisSubastas, Bandeja, Prohibido, imagenDeRevision, reenviarGuardada } =
   await import('data:text/javascript;base64,' + Buffer.from(codigo).toString('base64'))
 
 // Árbol mínimo para el renderizador de Vue. v-model usa el evento input real.
@@ -106,7 +107,9 @@ async function montar(t, usuario = comprador, propias = () => []) {
       api.envios.push(JSON.parse(opciones.body))
       return api.enviar()
     }
-    if (url === '/api/v1/auctions/3/bids?page=0&size=12') return Response.json(api.historial)
+    if (url === '/api/v1/auctions/3/bids?page=0&size=12') {
+      return Response.json(api.historial, { status: api.estadoHistorial ?? 200 })
+    }
     if (url === '/api/v1/auctions/3') return Response.json(api.detalle, { status: api.estadoDetalle ?? 200 })
     throw Error(url)
   })
@@ -115,7 +118,10 @@ async function montar(t, usuario = comprador, propias = () => []) {
   const app = renderer.createApp(Detalle)
   app.provide(routeLocationKey, { params: { id: '3' }, fullPath: '/subastas/3' })
   app.provide(routerKey, {})
-  app.component('RouterLink', { props: ['to'], render() { return this.$slots.default() } })
+  app.component('RouterLink', {
+    props: ['to'],
+    render() { return h('a', { href: this.to.path }, this.$slots.default()) },
+  })
   t.after(() => {
     app.unmount()
     Object.assign(globalThis, anteriores)
@@ -130,7 +136,9 @@ async function montar(t, usuario = comprador, propias = () => []) {
     enviar: () => buscar('form').props.onSubmit(new Event('submit')),
     async escribir(valor) {
       buscar('input').value = valor
-      buscar('input').dispatchEvent(new Event('input'))
+      const evento = new Event('input')
+      buscar('input').dispatchEvent(evento) // v-model
+      buscar('input').props.onInput(evento) // @input en el renderizador de pruebas
       await nextTick()
     },
     async pulsar(texto) {
@@ -219,14 +227,152 @@ for (const code of ['AUCTION_CONFLICT', 'AUCTION_CLOSED']) {
     assert.deepEqual(ui.api.envios, [{ amount: 60000 }])
     assert.doesNotMatch(ui.texto(), /El importe ya no alcanza|Oferta registrada/)
     if (code === 'AUCTION_CLOSED') {
-      assert.match(ui.texto(), /Subasta finalizada/)
-      assert.ok(ui.texto().includes('Esta subasta ya terminó; no se aceptan más ofertas.'))
+      assert.match(ui.texto(), /El plazo terminó. No se aceptan más ofertas/)
+      assert.doesNotMatch(ui.texto(), /Subasta finalizada/)
       assert.ok(ui.boton().props.disabled)
     } else {
       assert.ok(ui.texto().includes('No se pudo registrar la oferta. Revisa el mínimo actualizado.'))
     }
   })
 }
+
+test('HU-14 separa plazo vigente, vencimiento y cierre persistido', async t => {
+  const ui = await montar(t)
+  assert.match(ui.texto(), /Activa/)
+  assert.equal(ui.boton().props.disabled, false)
+  ui.api.detalle.serverTime = ui.api.detalle.endsAt
+  await ui.sondear()
+  assert.match(ui.texto(), /Cierre pendiente/)
+  assert.match(ui.texto(), /Comprobar resultado/)
+  assert.doesNotMatch(ui.texto(), /finalizada|terminó sin ofertas|Ganador/i)
+  assert.ok(ui.boton().props.disabled)
+  await ui.enviar()
+  assert.equal(ui.api.envios.length, 0)
+  ui.api.detalle.status = 'FINALIZADA'
+  await ui.sondear()
+  assert.match(ui.texto(), /Esta subasta terminó sin ofertas/)
+  assert.match(ui.texto(), /Ver resultado de la subasta/)
+  assert.ok(ui.boton().props.disabled)
+})
+
+function montarResultado(t, inicial = 1) {
+  const id = ref(inicial)
+  const consultas = []
+  t.mock.method(globalThis, 'fetch', url => new Promise((resolve, reject) => {
+    const actual = id.value
+    consultas.push({
+      url, reject,
+      responder(status = 200) {
+        resolve(Response.json({ titulo: 'Lote ' + actual, ganador: null }, { status }))
+      },
+    })
+  }))
+  const raiz = nodo('root')
+  const app = renderer.createApp({ render: () => h(Resultado, { id: id.value }) })
+  app.provide(routerKey, {})
+  app.mount(raiz)
+  t.after(() => app.unmount())
+  return {
+    consultas,
+    texto: () => recorrer(raiz).map(el => el.texto).join(' '),
+    async navegar(destino) { id.value = destino; await nextTick() },
+    pulsar(label) {
+      recorrer(raiz).find(el => el.tag === 'button' && el.texto.includes(label)).props.onClick()
+    },
+  }
+}
+
+for (const [origen, destino, fallo] of [[1, 2, false], [2, 1, false], [1, 2, true]]) {
+  test(`HU-14 ${origen} → ${destino} descarta ${fallo ? 'error' : 'resultado'} tardío`, async t => {
+    const ui = montarResultado(t, origen)
+    await ui.navegar(destino)
+    const [primera, segunda] = ui.consultas
+    assert.equal(segunda.url, '/api/v1/auctions/' + destino + '/result')
+    segunda.responder()
+    await esperar()
+    const visible = ui.texto()
+    assert.ok(visible.includes('Lote ' + destino))
+    if (fallo) primera.reject(Error('fallo anterior'))
+    else primera.responder()
+    await esperar()
+    assert.equal(ui.texto(), visible)
+  })
+}
+
+test('HU-14 el reintento obsoleto no retira la carga ni muestra el lote anterior', async t => {
+  const ui = montarResultado(t)
+  ui.consultas[0].responder(500)
+  await esperar()
+  ui.pulsar('Reintentar')
+  await ui.navegar(2)
+  ui.consultas[1].responder()
+  await esperar()
+  assert.match(ui.texto(), /Cargando resultado/)
+  assert.doesNotMatch(ui.texto(), /Lote 1|Reintentar/)
+  ui.consultas[2].responder()
+  await esperar()
+  assert.match(ui.texto(), /Lote 2/)
+  await ui.navegar(3)
+  assert.doesNotMatch(ui.texto(), /Lote 2|Sin ofertas/)
+})
+
+test('HU-14 el 409 permite comprobar manualmente el cierre sin anticipar el resultado', async t => {
+  const ui = montarResultado(t)
+  ui.consultas[0].responder(409)
+  await esperar()
+  assert.doesNotMatch(ui.texto(), /Ir a la puja|Finalizada|Sin ofertas|Ganador/)
+  assert.match(ui.texto(), /falta confirmar el cierre/)
+  assert.equal(ui.consultas.length, 1)
+  ui.pulsar('Comprobar resultado')
+  ui.consultas[1].responder()
+  await esperar()
+  assert.match(ui.texto(), /Sin ofertas/)
+})
+
+for (const fallo of ['ninguno', 'detalle', 'historial']) {
+  test('T4-04 recibo 201 sin error visual ni ARIA y sin reenvío, fallo GET: ' + fallo, async t => {
+    const ui = await montar(t)
+    ui.api.enviar = () => {
+      Object.assign(ui.api.detalle, { currentPrice: 60000, minNextBid: 61000 })
+      if (fallo === 'detalle') ui.api.estadoDetalle = 503
+      if (fallo === 'historial') ui.api.estadoHistorial = 503
+      return Response.json({ amount: 60000 }, { status: 201 })
+    }
+    await ui.enviar()
+    await esperar()
+    assert.match(ui.texto(), /Oferta registrada por .*60\.000/)
+    assert.doesNotMatch(ui.texto(), /Tu oferta debe|Ya registraste|No pudimos confirmar si/)
+    if (fallo !== 'detalle') assert.match(ui.minimo(), /61\.000/)
+    if (fallo === 'detalle') assert.match(ui.texto(), /No pudimos actualizar el precio/)
+    if (fallo === 'historial') assert.match(ui.texto(), /No pudimos actualizar el historial/)
+    assert.equal(ui.campo().props['aria-invalid'], false)
+    assert.equal(ui.campo().props['aria-describedby'], 'minimo-cop')
+    assert.ok(ui.boton().props.disabled)
+    await ui.enviar()
+    assert.deepEqual(ui.api.envios, [{ amount: 60000 }])
+  })
+}
+
+test('T4-04 conserva la edición posterior y señala errores de la nueva oferta', async t => {
+  const ui = await montar(t)
+  ui.api.enviar = () => Response.json({ amount: 60000 }, { status: 201 })
+  await ui.enviar()
+  await esperar()
+  await ui.escribir('68000')
+  assert.equal(ui.boton().props.disabled, false)
+  Object.assign(ui.api.detalle, { currentPrice: 70000, minNextBid: 71000 })
+  await ui.notificar()
+  assert.equal(ui.campo().value, '68000')
+  assert.match(ui.texto(), /Tu oferta debe ser de al menos .*71\.000/)
+  await ui.escribir('60000')
+  assert.equal(ui.campo().props['aria-invalid'], true)
+  assert.equal(ui.campo().props['aria-describedby'], 'minimo-cop error-cop')
+  assert.ok(ui.boton().props.disabled)
+  await ui.escribir('71000')
+  assert.equal(ui.campo().props['aria-invalid'], false)
+  assert.equal(ui.boton().props.disabled, false)
+  assert.equal(ui.api.envios.length, 1)
+})
 
 test('F-02 conserva el recibo tras un 503 y evita repetir la puja ante una lectura atrasada', async t => {
   const ui = await montar(t)
