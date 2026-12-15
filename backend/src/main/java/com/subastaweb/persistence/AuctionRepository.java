@@ -47,6 +47,27 @@ public interface AuctionRepository extends JpaRepository<Auction, Long> {
             @Param("statuses") Collection<AuctionStatus> statuses,
             Pageable pageable);
 
+    /** T4-12: filtros públicos antes de aplicar la paginación. */
+    @Query(value = """
+            select a from Auction a join fetch a.category
+            where a.status in :statuses
+              and lower(a.title) like :pattern escape '!'
+              and (:filterCategory = false or a.category.id = :categoryId)
+            order by a.createdAt desc, a.id desc
+            """,
+            countQuery = """
+            select count(a) from Auction a
+            where a.status in :statuses
+              and lower(a.title) like :pattern escape '!'
+              and (:filterCategory = false or a.category.id = :categoryId)
+            """)
+    Page<Auction> findFilteredPublicPage(
+            @Param("statuses") Collection<AuctionStatus> statuses,
+            @Param("pattern") String pattern,
+            @Param("filterCategory") boolean filterCategory,
+            @Param("categoryId") Long categoryId,
+            Pageable pageable);
+
     /** T2-14: detalle con su categoría ya cargada. */
     @Query("select a from Auction a join fetch a.category where a.id = :id")
     Optional<Auction> findWithCategoryById(@Param("id") Long id);

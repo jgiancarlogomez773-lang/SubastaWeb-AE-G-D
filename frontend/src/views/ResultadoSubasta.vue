@@ -39,16 +39,14 @@ function formatearFechaHora(iso) {
 async function obtenerResultadoMock(idSubasta) {
   const [detalle, respuestaHistorial] = await Promise.all([
     obtenerDetallePublico(idSubasta),
-    obtenerHistorialOfertas(idSubasta).catch(() => ({ history: [] })),
+    obtenerHistorialOfertas(idSubasta),
   ])
 
   const historial = Array.isArray(respuestaHistorial)
     ? respuestaHistorial
     : (respuestaHistorial?.history || [])
 
-  const estaFinalizada =
-    detalle.status === 'FINALIZADA' ||
-    (detalle.endsAt && new Date(detalle.endsAt).getTime() <= Date.now())
+  const estaFinalizada = detalle.status === 'FINALIZADA'
 
   if (!estaFinalizada) {
     return { activa: true, titulo: detalle.title }
@@ -59,7 +57,10 @@ async function obtenerResultadoMock(idSubasta) {
     Number(respuestaHistorial?.bidsCount ?? detalle.bidsCount ?? 0)
   )
   const ofertaLider = historial[0]
-  const tieneGanadorMock = Boolean(ofertaLider) || totalPujas > 0
+  if (totalPujas > 0 && !ofertaLider) {
+    throw new Error('No pudimos confirmar el resultado.')
+  }
+  const tieneGanadorMock = Boolean(ofertaLider)
 
   return {
     id: detalle.id,

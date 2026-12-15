@@ -8,7 +8,7 @@
 
 ## 1. Lectura obligatoria antes de asignar trabajo
 
-**Equipo:** PO-01 (único PO responsable), PO-02 (analista/validador), SM-01 (facilitador Scrum), D01 Diseño, D02-D04 Frontend Vue, D05-D07 Backend Java Spring Boot y D08-D09 Base de datos PostgreSQL. Los 9 especialistas forman un solo equipo de desarrollo con responsabilidad conjunta de calidad y pruebas.
+**Equipo:** PO-01 (responsable final), PO-02 (analista/validador con facultades autónomas autorizadas), SM-01 (facilitador Scrum), D01 Diseño, D02-D04 Frontend Vue, D05-D07 Backend Java Spring Boot y D08-D09 Base de datos PostgreSQL. Los 9 especialistas forman un solo equipo de desarrollo con responsabilidad conjunta de calidad y pruebas.
 
 **Interpretación de dependencias:** `T2-10 <- T2-09` significa que el entregable de T2-09 se debe demostrar y revisar antes de iniciar T2-10. `G2-01` es aprobación de producto, no una tarea de programación. `HITO-S1` es el criterio de cierre del primer sprint. Las dependencias son prerrequisitos reales, no solo un orden de lectura.
 
@@ -21,7 +21,7 @@
 | Integrante | Área principal | Tareas/sprint | Horas técnicas por sprint | Responsabilidad secundaria |
 | --- | --- | --- | --- | --- |
 | PO-01 | Producto | 1 actividad G | 2 h propuestas | Aceptación y prioridades |
-| PO-02 | Producto | 1 actividad G | 2 h propuestas | Criterios Gherkin y pruebas de usuario |
+| PO-02 | Producto | 1 actividad G | 2 h propuestas | Criterios Gherkin, pruebas de usuario y facultades de Producto autorizadas |
 | SM-01 | Scrum | 1 actividad G | 2 h propuestas | Desbloqueo y calidad del sprint |
 | D01 | Diseño | 2 | 8 h | Revisión responsive y UX |
 | D02 | Frontend | 2 | 8 h | Integración de APIs |
@@ -1438,7 +1438,7 @@ La evidencia incluye captura funcional, caso de prueba o informe reproducible, c
 
 **Trabajo que desbloquea:** La demostración/validación del incremento del Sprint.
 
-**Condicional:** Ejecutar únicamente si PO-01 confirma que no quedan defectos bloqueantes del MVP. Si hay riesgo, sustituir por pruebas y correcciones P0.
+**Condicional:** Ejecutar únicamente si PO-01 o PO-02 confirma que no quedan defectos bloqueantes del MVP. Si hay riesgo, sustituir por pruebas y correcciones P0.
 
 #### T4-06 — Filtros de catálogo Vue (condicional)
 
@@ -1460,7 +1460,7 @@ La evidencia incluye captura funcional, caso de prueba o informe reproducible, c
 
 **Trabajo que desbloquea:** La demostración/validación del incremento del Sprint.
 
-**Condicional:** Ejecutar únicamente si PO-01 confirma que no quedan defectos bloqueantes del MVP. Si hay riesgo, sustituir por pruebas y correcciones P0.
+**Condicional:** Ejecutar únicamente si PO-01 o PO-02 confirma que no quedan defectos bloqueantes del MVP. Si hay riesgo, sustituir por pruebas y correcciones P0.
 
 #### T4-07 — Historial de moderación UI (condicional)
 
@@ -1482,7 +1482,7 @@ La evidencia incluye captura funcional, caso de prueba o informe reproducible, c
 
 **Trabajo que desbloquea:** La demostración/validación del incremento del Sprint.
 
-**Condicional:** Ejecutar únicamente si PO-01 confirma que no quedan defectos bloqueantes del MVP. Si hay riesgo, sustituir por pruebas y correcciones P0.
+**Condicional:** Ejecutar únicamente si PO-01 o PO-02 confirma que no quedan defectos bloqueantes del MVP. Si hay riesgo, sustituir por pruebas y correcciones P0.
 
 #### T4-08 — Listado de usuarios ADMIN (condicional)
 
@@ -1504,7 +1504,7 @@ La evidencia incluye captura funcional, caso de prueba o informe reproducible, c
 
 **Trabajo que desbloquea:** La demostración/validación del incremento del Sprint.
 
-**Condicional:** Ejecutar únicamente si PO-01 confirma que no quedan defectos bloqueantes del MVP. Si hay riesgo, sustituir por pruebas y correcciones P0.
+**Condicional:** Ejecutar únicamente si PO-01 o PO-02 confirma que no quedan defectos bloqueantes del MVP. Si hay riesgo, sustituir por pruebas y correcciones P0.
 
 #### T4-09 — API resultado final y anonimización
 
@@ -1566,7 +1566,7 @@ La evidencia incluye captura funcional, caso de prueba o informe reproducible, c
 
 **Trabajo que desbloquea:** T4-05.
 
-**Condicional:** Ejecutar únicamente si PO-01 confirma que no quedan defectos bloqueantes del MVP. Si hay riesgo, sustituir por pruebas y correcciones P0.
+**Condicional:** Ejecutar únicamente si PO-01 o PO-02 confirma que no quedan defectos bloqueantes del MVP. Si hay riesgo, sustituir por pruebas y correcciones P0.
 
 #### T4-12 — GET catálogo con filtros (condicional)
 
@@ -1588,7 +1588,7 @@ La evidencia incluye captura funcional, caso de prueba o informe reproducible, c
 
 **Trabajo que desbloquea:** T4-06.
 
-**Condicional:** Ejecutar únicamente si PO-01 confirma que no quedan defectos bloqueantes del MVP. Si hay riesgo, sustituir por pruebas y correcciones P0.
+**Condicional:** Ejecutar únicamente si PO-01 o PO-02 confirma que no quedan defectos bloqueantes del MVP. Si hay riesgo, sustituir por pruebas y correcciones P0.
 
 #### T4-13 — GET historial ADMIN (condicional)
 
@@ -1610,7 +1610,7 @@ La evidencia incluye captura funcional, caso de prueba o informe reproducible, c
 
 **Trabajo que desbloquea:** T4-07.
 
-**Condicional:** Ejecutar únicamente si PO-01 confirma que no quedan defectos bloqueantes del MVP. Si hay riesgo, sustituir por pruebas y correcciones P0.
+**Condicional:** Ejecutar únicamente si PO-01 o PO-02 confirma que no quedan defectos bloqueantes del MVP. Si hay riesgo, sustituir por pruebas y correcciones P0.
 
 #### T4-14 — GET usuarios ADMIN (condicional)
 
@@ -1632,7 +1632,7 @@ La evidencia incluye captura funcional, caso de prueba o informe reproducible, c
 
 **Trabajo que desbloquea:** T4-08.
 
-**Condicional:** Ejecutar únicamente si PO-01 confirma que no quedan defectos bloqueantes del MVP. Si hay riesgo, sustituir por pruebas y correcciones P0.
+**Condicional:** Ejecutar únicamente si PO-01 o PO-02 confirma que no quedan defectos bloqueantes del MVP. Si hay riesgo, sustituir por pruebas y correcciones P0.
 
 #### T4-15 — Semillas de demo y respaldo de release
 
@@ -1735,7 +1735,13 @@ La evidencia incluye captura funcional, caso de prueba o informe reproducible, c
 1. Responsable de tarea predecesora adjunta commit, enlace a prototipo, consulta SQL o evidencia de prueba.
 2. Quien depende revisa la salida y confirma contrato mínimo, esquema o comportamiento esperado.
 3. Si hay discrepancia, se crea incidencia en el tablero y no se marca la tarea bloqueada como iniciable.
-4. SM-01 registra bloqueos diarios; PO-01 decide los cambios de alcance y los extras del Sprint 4.
+4. SM-01 registra bloqueos diarios; PO-01 o PO-02 decide los cambios de alcance y los extras del Sprint 4 conforme al acuerdo vigente.
 5. Se recomienda ejecutar pruebas de integración desde Sprint 1, no aplazarlas para la última semana.
 
 **Regla de coherencia:** todas las 72 tareas del plan tienen prerequisito explícito, historia, RF, dueño, área, horas, día y evidencia. Los 12 habilitadores PO/SM tienen dependencias y entregables. Consultar auditoría en 09_Anexos/Auditoria_Dependencias_v4.json.
+
+## Acuerdo de Producto del 13/12/2026
+
+Desde la autorización de PO-01 del 13/12/2026 (issue #133) hasta el cierre formal y la entrega definitiva de SubastaWeb, PO-02 puede tomar decisiones de Producto, priorizar el backlog, definir el alcance, validar y aceptar entregables de forma autónoma y no exclusiva. Ambos PO conservan estas facultades y pueden actuar sin autorización adicional. Si no hay consenso, PO-01 mantiene la responsabilidad final. El acuerdo no altera aprobaciones, asignaciones ni validaciones previas a la línea base. Se mantienen los requisitos, criterios de aceptación, pruebas, dependencias y condiciones P0.
+
+[Consultar acta](../10_Actas/Acta_Ampliacion_Responsabilidades_Producto.md).

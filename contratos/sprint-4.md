@@ -3,7 +3,7 @@
 **Proyecto:** SubastaWeb · **Documentos base:** SRS-SW-004 v4.0 y PLAN-SW-004 v4.0 · **Hito de cierre:** HITO-S4
 **Fechas:** inicio mar 08/12/2026 · entrega dom 13/12/2026
 
-> Este contrato fija lo que el equipo se compromete a entregar y lo que Frontend, Backend y Base de datos deben respetar entre sí. Cualquier cambio de alcance lo decide PO-01 y se registra en este archivo mediante Pull Request.
+> Este contrato fija lo que el equipo se compromete a entregar y lo que Frontend, Backend y Base de datos deben respetar entre sí. Los cambios de alcance corresponden a Producto y se registran mediante Pull Request. PO-02 dispone de facultades autonomas y no exclusivas conforme a la [autorizacion de PO-01](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7686572124).
 
 ## 1. Convenciones comunes de la API
 - Prefijo de rutas: `/api/v1`. Fechas en ISO 8601 UTC. Montos en COP, enteros sin decimales.
@@ -25,7 +25,7 @@
 
 ### HU-15 — Mis ofertas
 **Historia:** Como usuario, quiero consultar mis ofertas registradas.  
-**Prioridad:** Debería · **RF:** RF-CLI-01 · **CONDICIONAL** (solo si PO-01 confirma que no hay defectos bloqueantes del MVP)  
+**Prioridad:** Debería · **RF:** RF-CLI-01 · **CONDICIONAL** (inclusion autorizada por PO-02 el 15/12/2026, sujeta a validacion tecnica y ausencia de bloqueantes P0)
 **Tareas vinculadas:** T4-05, T4-11.
 
 **Criterios de aceptación**
@@ -34,7 +34,7 @@
 
 ### HU-16 — Filtros de catálogo
 **Historia:** Como visitante, quiero filtrar subastas aprobadas.  
-**Prioridad:** Debería · **RF:** RF-CAT-03 · **CONDICIONAL** (solo si PO-01 confirma que no hay defectos bloqueantes del MVP)  
+**Prioridad:** Debería · **RF:** RF-CAT-03 · **CONDICIONAL** (inclusion autorizada por PO-02 el 15/12/2026, sujeta a validacion tecnica y ausencia de bloqueantes P0)
 **Tareas vinculadas:** T4-06, T4-12.
 
 **Criterios de aceptación**
@@ -43,7 +43,7 @@
 
 ### HU-17 — Historial de moderación
 **Historia:** Como administrador, quiero auditar decisiones anteriores.  
-**Prioridad:** Debería · **RF:** RF-MOD-05 · **CONDICIONAL** (solo si PO-01 confirma que no hay defectos bloqueantes del MVP)  
+**Prioridad:** Debería · **RF:** RF-MOD-05 · **CONDICIONAL** (inclusion autorizada por PO-02 el 15/12/2026, sujeta a validacion tecnica y ausencia de bloqueantes P0)
 **Tareas vinculadas:** T4-07, T4-13.
 
 **Criterios de aceptación**
@@ -52,7 +52,7 @@
 
 ### HU-18 — Administración de usuarios
 **Historia:** Como administrador, quiero consultar las cuentas registradas.  
-**Prioridad:** Debería · **RF:** RF-ADM-01 · **CONDICIONAL** (solo si PO-01 confirma que no hay defectos bloqueantes del MVP)  
+**Prioridad:** Debería · **RF:** RF-ADM-01 · **CONDICIONAL** (inclusion autorizada por PO-02 el 15/12/2026, sujeta a validacion tecnica y ausencia de bloqueantes P0)
 **Tareas vinculadas:** T4-08, T4-14.
 
 **Criterios de aceptación**
@@ -126,3 +126,4 @@
 | Fecha | Cambio | Decide |
 | --- | --- | --- |
 | 13/12/2026 | Códigos estables completados con los que ya usa la API (`INVALID_CREDENTIALS`, `EMAIL_ALREADY_REGISTERED`, `AUCTION_CONFLICT`, `MODERATION_CONFLICT`, `VALIDATION_ERROR`). | PO-01 |
+| 15/12/2026 | Inclusion de HU-15, HU-16, HU-17 y HU-18, condicionada a validacion tecnica, seguridad, integridad y trazabilidad. [Decision oficial](https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133#issuecomment-7722473881). No implica aceptacion final ni merge automatico. | PO-02 |

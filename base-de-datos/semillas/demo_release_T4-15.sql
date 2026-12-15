@@ -6,7 +6,7 @@
 -- subastaweb_demo). No ejecutar en una base con datos reales.
 --
 -- Requisitos:
---   - Migraciones V1 a V6 aplicadas por Flyway (arrancar el backend una vez
+--   - Migraciones V1 a V8 aplicadas por Flyway (arrancar el backend una vez
 --     apuntando a la base nueva).
 --   - Pasar las claves de las cuentas de prueba como variables de psql:
 --       psql -d subastaweb_demo -v clave_user=... -v clave_admin=... -f demo_release_T4-15.sql
@@ -33,25 +33,33 @@
 \if :{?clave_user}
 \else
     \echo 'Falta -v clave_user=... (clave de las cuentas USER de prueba)'
-    \quit
+    DO $ BEGIN RAISE EXCEPTION 'Faltan variables obligatorias de demo'; END $;
 \endif
 \if :{?clave_admin}
 \else
     \echo 'Falta -v clave_admin=... (clave de la cuenta ADMIN de prueba)'
-    \quit
+    DO $ BEGIN RAISE EXCEPTION 'Faltan variables obligatorias de demo'; END $;
 \endif
 
 SELECT set_config('demo.clave_user',  :'clave_user',  false) AS _u \gset
 SELECT set_config('demo.clave_admin', :'clave_admin', false) AS _a \gset
 
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
 
 BEGIN;
 
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM flyway_schema_history WHERE version = '6' AND success) THEN
-        RAISE EXCEPTION 'La base no tiene la migracion V6. Arranca el backend una vez para que Flyway aplique V1 a V6.';
+    IF (SELECT count(DISTINCT version) FROM flyway_schema_history WHERE version IN ('1','2','3','4','5','6','7','8') AND success) <> 8 THEN
+        RAISE EXCEPTION 'La base no tiene las ocho migraciones requeridas. Arranca el backend una vez para que Flyway aplique V1 a V8.';
+    END IF;
+    IF current_database() !~ '^subastaweb_demo[a-zA-Z0-9_]*$' THEN
+        RAISE EXCEPTION 'Solo se permite una base de demo.';
+    END IF;
+    IF EXISTS (SELECT 1 FROM users WHERE email <> 'admin.demo@example.test')
+       OR EXISTS (SELECT 1 FROM auctions)
+       OR EXISTS (SELECT 1 FROM bids) THEN
+        RAISE EXCEPTION 'La base contiene datos previos. Usa una demo nueva.';
     END IF;
     IF EXISTS (SELECT 1 FROM auctions WHERE title LIKE '%[DEMO]%') THEN
         RAISE EXCEPTION 'Esta base ya tiene las semillas de demo. Usa una base nueva.';
@@ -63,6 +71,7 @@ END $$;
 
 -- ---------------------------------------------------------------------
 -- Cuentas de prueba (BCrypt, mismo formato que Spring Security)
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
 -- ---------------------------------------------------------------------
 INSERT INTO users (full_name, email, password_hash, role)
 SELECT v.nombre, v.correo,
@@ -206,7 +215,7 @@ COMMIT;
 -- ---------------------------------------------------------------------
 \echo
 \echo '--- Cuentas de prueba creadas ---'
-SELECT email, role, left(password_hash, 4) AS hash FROM users
+SELECT email, role FROM users
  WHERE email LIKE '%.demo@example.test' ORDER BY role, email;
 
 \echo '--- Subastas de demo ---'

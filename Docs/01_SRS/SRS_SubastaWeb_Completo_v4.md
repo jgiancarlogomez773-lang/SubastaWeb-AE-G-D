@@ -17,7 +17,7 @@
 | Norma | Estructura inspirada en ISO/IEC/IEEE 29148:2018 |
 | Clasificación | Proyecto académico |
 | Estado | Borrador para validación |
-| Responsables | PO-01 responsable; PO-02 apoyo; SM-01 coordinación |
+| Responsables | PO-01 responsable final; PO-02 con facultades autónomas autorizadas; SM-01 coordinación |
 **Aprobaciones pendientes:** firma del PO-01, revisión técnica por D05-D09 y validación de reglas por PO-02. No se afirman aprobaciones aún no recibidas.
 
 ## Índice y documentos relacionados
@@ -39,7 +39,7 @@
 
 En un proceso informal de subasta, las ofertas, los plazos y las decisiones de publicación no quedan trazables. SubastaWeb permite registrar artículos, someterlos a moderación y aceptar pujas sobre publicaciones aprobadas, con resultado verificable. El objetivo es **demostrar una subasta ascendente completa** en un proyecto académico; no administrar cobros, entregas ni garantías comerciales.
 
-**Usuarios:** visitante, usuario registrado (vende y/o puja) y administrador (modera). El segundo Product Owner apoya a PO-01, pero solo PO-01 prioriza el Product Backlog.
+**Usuarios:** visitante, usuario registrado (vende y/o puja) y administrador (modera). PO-01 y PO-02 pueden priorizar el Product Backlog conforme al acuerdo de ampliación de responsabilidades de Producto del 13/12/2026.
 
 ## 2. Objetivos medibles
 
@@ -583,12 +583,12 @@ Flujos detallados, alternativos, secuencias y reglas RN-01..RN-16 se documentan 
 
 ## 1. Organización y responsabilidad colectiva
 
-**PO-01** tiene responsabilidad final sobre priorización, decisiones de producto y aceptación; **PO-02** realiza análisis, criterios y soporte de validación, sin constituirse en un segundo decisor formal. **SM-01** facilita Scrum y gestiona impedimentos; los desarrolladores D01-D09 forman un solo equipo multidisciplinario, no cuatro departamentos separados.
+**PO-01** conserva sus facultades de priorización, decisión y aceptación; **PO-02** realiza análisis, criterios y validación, y ejerce de manera autónoma y no exclusiva las facultades de Producto autorizadas el 13/12/2026. En discrepancias sin consenso, PO-01 conserva la responsabilidad final. **SM-01** facilita Scrum y gestiona impedimentos; los desarrolladores D01-D09 forman un solo equipo multidisciplinario, no cuatro departamentos separados.
 
 | Persona | Especialidad | Responsabilidad principal | Colaboración |
 | --- | --- | --- | --- |
 | PO-01 | Producto | Objetivos, backlog, alcance, aprobación | Revisión de incrementos |
-| PO-02 | Producto | Análisis, criterios BDD, validación UX | Escenarios de prueba |
+| PO-02 | Producto | Análisis, criterios BDD, validación UX y facultades de Producto autorizadas | Escenarios de prueba |
 | SM-01 | Scrum | Planificación, Daily, Review, Retro y bloqueos | Seguimiento de dependencias |
 | D01 | Diseño | Prototipos y responsive | Pruebas de accesibilidad |
 | D02 | Frontend | Autenticación y resultados Vue | Integración API |
@@ -609,7 +609,7 @@ Flujos detallados, alternativos, secuencias y reglas RN-01..RN-16 se documentan 
 | Reserva para revisión, pruebas, integración y eventos | 36 h | 144 h |
 | Esfuerzo PO/SM propuesto, no sumado a desarrollo | 6 h | 24 h |
 
-**Riesgo de factibilidad:** Esta capacidad es una hipótesis. Si el equipo dispone de menos de 12 h brutas por persona, PO-01 deberá reducir alcance y prioridad Debería antes de comprometer las historias. No declarar viable por mera distribución nominal.
+**Riesgo de factibilidad:** Esta capacidad es una hipótesis. Si el equipo dispone de menos de 12 h brutas por persona, PO-01 o PO-02, conforme al acuerdo vigente, deberá reducir alcance y prioridad Debería antes de comprometer las historias. No declarar viable por mera distribución nominal.
 
 ## 3. Objetivo, historias y criterio de cierre de cada sprint
 
@@ -626,7 +626,7 @@ Flujos detallados, alternativos, secuencias y reglas RN-01..RN-16 se documentan 
 | Planning | Lunes | 45 min | Sprint Goal, historias y capacidad |
 | Daily | Cada día | 10 min | Bloqueos visibles |
 | Refinamiento | Miércoles | 20 min | Próximas HU preparadas |
-| Review | Viernes | 30 min | Incremento demo validado por PO-01 |
+| Review | Viernes | 30 min | Incremento demo validado por PO-01 o PO-02 conforme al acuerdo vigente |
 | Retrospectiva | Viernes | 25 min | Una acción de mejora medible |
 ## 5. Definition of Ready / Definition of Done
 
@@ -674,3 +674,9 @@ Tablero: Pendiente / Preparada / En progreso / Bloqueada / En revisión / Done. 
 ## Glosario
 
 **Puja:** cantidad ofrecida por un usuario distinto del vendedor. **Moderación:** revisión ADMIN previa a la publicación pública. **Ronda de revisión:** ciclo independiente de aprobación/rechazo. **Concurrencia:** peticiones simultáneas que compiten sobre una misma subasta. **Idempotente:** ejecutar repetidas veces tiene el mismo estado final. **RFC/ADR:** registro breve de decisiones técnicas. **DoD:** Definition of Done. **P0:** imprescindible en MVP; **P1:** negociable.
+
+## Acuerdo de Producto del 13/12/2026
+
+Desde la autorización de PO-01 del 13/12/2026 (issue #133) hasta el cierre formal y la entrega definitiva de SubastaWeb, PO-02 puede tomar decisiones de Producto, priorizar el backlog, definir el alcance, validar y aceptar entregables de forma autónoma y no exclusiva. Ambos PO conservan estas facultades y pueden actuar sin autorización adicional. Si no hay consenso, PO-01 mantiene la responsabilidad final. El acuerdo no altera aprobaciones, asignaciones ni validaciones previas a la línea base. Se mantienen los requisitos, criterios de aceptación, pruebas, dependencias y condiciones P0.
+
+[Consultar acta](../10_Actas/Acta_Ampliacion_Responsabilidades_Producto.md).

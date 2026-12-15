@@ -112,6 +112,105 @@ class CatalogIntegrationTest extends IntegrationTestBase {
                                 .andExpect(jsonPath("$.details[0].field").value("size"));
         }
 
+        // ---------- T4-12: filtros del catalogo ----------
+
+        @Test
+        void filtersBeforePaginationAndNeverExposesPrivateAuctions() throws Exception {
+                Auction first = saveAuction("Reloj antiguo", AuctionStatus.ACTIVA);
+                saveAuction("Reloj moderno", AuctionStatus.ACTIVA);
+                saveAuction("Reloj privado", AuctionStatus.PENDIENTE_REVISION);
+                saveAuction("Reloj rechazado", AuctionStatus.RECHAZADA);
+                saveAuction("Reloj finalizado", AuctionStatus.FINALIZADA);
+                saveAuction("Bicicleta", AuctionStatus.ACTIVA);
+
+                mvc.perform(get("/api/v1/auctions")
+                                .param("q", "RELOJ")
+                                .param("status", "ACTIVA")
+                                .param("size", "1"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.totalItems").value(2))
+                                .andExpect(jsonPath("$.totalPages").value(2))
+                                .andExpect(jsonPath("$.items[0].title").value("Reloj moderno"));
+
+                mvc.perform(get("/api/v1/auctions")
+                                .param("q", "reloj")
+                                .param("status", "ACTIVA")
+                                .param("size", "1")
+                                .param("page", "1"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.items[0].id").value(first.getId()));
+
+                mvc.perform(get("/api/v1/auctions")
+                                .param("q", "reloj")
+                                .param("status", "FINALIZADA"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.totalItems").value(1))
+                                .andExpect(jsonPath("$.items[0].title").value("Reloj finalizado"));
+        }
+
+        @Test
+        void categoryFilterCombinesWithTitleAndStatus() throws Exception {
+                saveAuction("Reloj clasico", AuctionStatus.ACTIVA);
+
+                Category first = categories.findByActiveTrueOrderByNameAsc().get(0);
+                Category other = categories.save(
+                        new Category("ZZZ T4-12", "zzz-t4-12", true));
+
+                Auction item = new Auction(seller(), other,
+                        "Reloj deportivo", "Descripcion de prueba",
+                        50000, 48, AuctionStatus.PENDIENTE_REVISION);
+                item.approve(Instant.now().minusSeconds(60));
+                auctions.save(item);
+
+                mvc.perform(get("/api/v1/auctions")
+                                .param("q", "reloj")
+                                .param("categoryId", first.getId().toString())
+                                .param("status", "ACTIVA"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.totalItems").value(1))
+                                .andExpect(jsonPath("$.items[0].title").value("Reloj clasico"));
+
+                mvc.perform(get("/api/v1/auctions")
+                                .param("categoryId", other.getId().toString()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.totalItems").value(1))
+                                .andExpect(jsonPath("$.items[0].title").value("Reloj deportivo"));
+        }
+
+        @Test
+        void invalidFiltersReturn422() throws Exception {
+                for (String state : new String[] {
+                        "RECHAZADA", "PENDIENTE_REVISION", "INVALIDO" }) {
+                        mvc.perform(get("/api/v1/auctions").param("status", state))
+                                        .andExpect(status().isUnprocessableEntity())
+                                        .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+                }
+
+                mvc.perform(get("/api/v1/auctions").param("categoryId", "0"))
+                                .andExpect(status().isUnprocessableEntity());
+
+                mvc.perform(get("/api/v1/auctions").param("q", "x".repeat(121)))
+                                .andExpect(status().isUnprocessableEntity());
+        }
+
+        @Test
+        void titleSearchTreatsWildcardsLiterally() throws Exception {
+                saveAuction("Descuento 50% especial", AuctionStatus.ACTIVA);
+                saveAuction("Descuento 500 especial", AuctionStatus.ACTIVA);
+                saveAuction("Modelo_A", AuctionStatus.ACTIVA);
+                saveAuction("ModeloXA", AuctionStatus.ACTIVA);
+
+                mvc.perform(get("/api/v1/auctions").param("q", "50%"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.totalItems").value(1))
+                                .andExpect(jsonPath("$.items[0].title").value("Descuento 50% especial"));
+
+                mvc.perform(get("/api/v1/auctions").param("q", "Modelo_"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.totalItems").value(1))
+                                .andExpect(jsonPath("$.items[0].title").value("Modelo_A"));
+        }
+
         // ---------- T2-14: detalle ----------
 
         @Test

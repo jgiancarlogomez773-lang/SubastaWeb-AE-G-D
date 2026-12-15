@@ -67,7 +67,7 @@ INSERT INTO t416 SELECT 9, 'P0', 'Ofertas que no superan a la anterior por el in
              lag(b.amount) OVER (PARTITION BY b.auction_id ORDER BY b.placed_at, b.id) AS anterior
         FROM bids b JOIN auctions a ON a.id = b.auction_id) x
   WHERE (x.anterior IS NULL AND x.amount < x.starting_price)
-     OR (x.anterior IS NOT NULL AND x.amount < x.anterior + x.min_increment);
+     OR (x.anterior IS NOT NULL AND x.amount < x.anterior::numeric + x.min_increment::numeric);
 
 -- ---------------------------------------------------------------------
 -- Fechas de la subasta y cierre
@@ -124,9 +124,9 @@ INSERT INTO t416 SELECT 19, 'P0', 'Restricciones de ganador y fechas faltantes (
   WHERE conname IN ('fk_auction_winning_bid_same_auction', 'ck_auctions_winner_closed',
                     'ck_auctions_closed', 'ck_auctions_dates_order', 'ck_auctions_approval_dates');
 
-INSERT INTO t416 SELECT 20, 'P0', 'Migraciones V1 a V6 aplicadas con exito en flyway_schema_history',
-  6 - count(DISTINCT version) FROM flyway_schema_history
-  WHERE success AND version IN ('1', '2', '3', '4', '5', '6');
+INSERT INTO t416 SELECT 20, 'P0', 'Migraciones V1 a V8 aplicadas con exito en flyway_schema_history',
+  8 - count(DISTINCT version) FROM flyway_schema_history
+  WHERE success AND version IN ('1', '2', '3', '4', '5', '6', '7', '8');
 
 -- ---------------------------------------------------------------------
 -- Resultado

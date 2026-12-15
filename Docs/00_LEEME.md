@@ -1,6 +1,6 @@
 # SUBASTAWEB — Paquete v4 (documentación y planificación)
 
-**Equipo definitivo:** 12 estudiantes: **2 producto (PO-01 responsable, PO-02 apoyo), 1 Scrum Master (SM-01), 9 Developers** (D01 Diseño, D02-D04 Frontend, D05-D07 Backend, D08-D09 Base de datos). **4 sprints, una semana cada uno.**
+**Equipo definitivo:** 12 estudiantes: **2 producto (PO-01 responsable final, PO-02 con facultades autónomas autorizadas), 1 Scrum Master (SM-01), 9 Developers** (D01 Diseño, D02-D04 Frontend, D05-D07 Backend, D08-D09 Base de datos). **4 sprints, una semana cada uno.**
 
 **Stack:** Vue 3 + Vite | Java + Spring Boot | PostgreSQL.
 
@@ -39,3 +39,11 @@ El primer archivo conserva la versión previa; el segundo es el documento operat
 ## Notas sobre calidad del entregable
 
 Se validan documentalmente los archivos, diagramas, referencias de dependencias, formatos Word y contenido del comprimido; **no se afirma que los scripts SQL hayan sido ejecutados en un servidor ni que exista una plataforma desplegada**. Las horas son hipótesis hasta que los estudiantes confirmen disponibilidad.
+
+## Acuerdo de Producto del 13/12/2026
+
+Desde la autorización de PO-01 del 13/12/2026 (issue #133) hasta el cierre formal y la entrega definitiva de SubastaWeb, PO-02 puede tomar decisiones de Producto, priorizar el backlog, definir el alcance, validar y aceptar entregables de forma autónoma y no exclusiva. Ambos PO conservan estas facultades y pueden actuar sin autorización adicional. Si no hay consenso, PO-01 mantiene la responsabilidad final. El acuerdo no altera aprobaciones, asignaciones ni validaciones previas a la línea base. Se mantienen los requisitos, criterios de aceptación, pruebas, dependencias y condiciones P0.
+
+[Consultar acta](10_Actas/Acta_Ampliacion_Responsabilidades_Producto.md).
+
+[Manifiesto complementario e instrucciones de verificación del acuerdo #133](09_Anexos/Manifest_SHA256_v4_133.txt).

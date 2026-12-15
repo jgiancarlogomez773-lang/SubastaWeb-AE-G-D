@@ -10,7 +10,7 @@
 
 En un proceso informal de subasta, las ofertas, los plazos y las decisiones de publicación no quedan trazables. SubastaWeb permite registrar artículos, someterlos a moderación y aceptar pujas sobre publicaciones aprobadas, con resultado verificable. El objetivo es **demostrar una subasta ascendente completa** en un proyecto académico; no administrar cobros, entregas ni garantías comerciales.
 
-**Usuarios:** visitante, usuario registrado (vende y/o puja) y administrador (modera). El segundo Product Owner apoya a PO-01, pero solo PO-01 prioriza el Product Backlog.
+**Usuarios:** visitante, usuario registrado (vende y/o puja) y administrador (modera). PO-01 y PO-02 pueden priorizar el Product Backlog conforme al acuerdo de ampliación de responsabilidades de Producto del 13/12/2026.
 
 ## 2. Objetivos medibles
 
@@ -353,3 +353,9 @@ Pantallas: registro, login, catálogo, detalle público, crear solicitud, Mis su
 - PEND-06: grado de visibilidad de alias e historial público.
 
 **Trazabilidad:** El archivo 09_Anexos/Matriz_Trazabilidad_v4.md liga HU, RF, tareas y pruebas. El detalle técnico completo está en TRD-SW-004.
+
+## Acuerdo de Producto del 13/12/2026
+
+Desde la autorización de PO-01 del 13/12/2026 (issue #133) hasta el cierre formal y la entrega definitiva de SubastaWeb, PO-02 puede tomar decisiones de Producto, priorizar el backlog, definir el alcance, validar y aceptar entregables de forma autónoma y no exclusiva. Ambos PO conservan estas facultades y pueden actuar sin autorización adicional. Si no hay consenso, PO-01 mantiene la responsabilidad final. El acuerdo no altera aprobaciones, asignaciones ni validaciones previas a la línea base. Se mantienen los requisitos, criterios de aceptación, pruebas, dependencias y condiciones P0.
+
+[Consultar acta](../10_Actas/Acta_Ampliacion_Responsabilidades_Producto.md).

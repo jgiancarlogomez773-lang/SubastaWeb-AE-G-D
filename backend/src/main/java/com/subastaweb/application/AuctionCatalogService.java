@@ -44,6 +44,13 @@ public class AuctionCatalogService {
      */
     @Transactional(readOnly = true)
     public Page<Auction> listPublic(int page, int size) {
+        return listPublic(page, size, null, null, null);
+    }
+
+    /** T4-12: filtros combinables sobre estados exclusivamente públicos. */
+    @Transactional(readOnly = true)
+    public Page<Auction> listPublic(int page, int size,
+            String q, Long categoryId, String status) {
         List<FieldIssue> issues = new ArrayList<>();
         if (page < 0 || page > MAX_PAGE) {
             issues.add(new FieldIssue("page", "La página debe estar entre 0 y 100000."));
@@ -55,7 +62,51 @@ public class AuctionCatalogService {
             throw new DomainException(ErrorCode.VALIDATION_ERROR,
                     "Los parámetros de consulta no son válidos.", issues);
         }
-        return auctions.findPage(AuctionStatus.publicStatuses(), PageRequest.of(page, size));
+        String title = q == null ? "" : q.strip();
+        String state = status == null ? "" : status.strip();
+
+        List<FieldIssue> filters = new ArrayList<>();
+
+        if (title.length() > 120) {
+            filters.add(new FieldIssue("q",
+                    "La búsqueda admite hasta 120 caracteres."));
+        }
+
+        if (categoryId != null && categoryId <= 0) {
+            filters.add(new FieldIssue("categoryId",
+                    "La categoría debe tener un identificador positivo."));
+        }
+
+        if (!state.isEmpty()
+                && !state.equals("ACTIVA")
+                && !state.equals("FINALIZADA")) {
+            filters.add(new FieldIssue("status",
+                    "Solo se admite ACTIVA o FINALIZADA."));
+        }
+
+        if (!filters.isEmpty()) {
+            throw new DomainException(ErrorCode.VALIDATION_ERROR,
+                    "Los parámetros de consulta no son válidos.", filters);
+        }
+
+        var pageable = PageRequest.of(page, size);
+
+        if (title.isEmpty() && categoryId == null && state.isEmpty()) {
+            return auctions.findPage(AuctionStatus.publicStatuses(), pageable);
+        }
+
+        java.util.Collection<AuctionStatus> statuses = state.isEmpty()
+                ? AuctionStatus.publicStatuses()
+                : List.of(AuctionStatus.valueOf(state));
+
+        String pattern = "%" + title.toLowerCase(java.util.Locale.ROOT)
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_") + "%";
+
+        return auctions.findFilteredPublicPage(
+                statuses, pattern, categoryId != null,
+                categoryId == null ? 0L : categoryId, pageable);
     }
 
     /**

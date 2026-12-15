@@ -1,11 +1,14 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { mensajeConflicto } from '../services/moderacion.js'
+import { sesion } from '../stores/sesion'
 import {
   obtenerPendientesAdmin,
   imagenDeRevision,
   aprobarSolicitudAdmin,
   rechazarSolicitudAdmin,
+  obtenerHistorialModeracion,
+  consultarHistorialAdminPorId,
 } from '../services/subastas'
 
 const pendientes = ref([])
@@ -15,6 +18,65 @@ const error = ref('')
 const avisoBandeja = ref('')
 const avisoConflicto = ref('')
 
+// Historial de moderación (T4-07 - solo ADMIN, solo lectura)
+const historialModeracion = ref([])
+const cargandoHistorial = ref(false)
+const errorHistorial = ref('')
+let generacionHistorial = 0
+
+const idConsultaHistorial = ref('')
+const consultaHistorial = ref(null)
+const errorConsultaHistorial = ref('')
+const consultandoHistorial = ref(false)
+let generacionConsulta = 0
+
+async function consultarHistorialIndependiente() {
+  const generacion = ++generacionConsulta
+  consultaHistorial.value = null
+  errorConsultaHistorial.value = ''
+  consultandoHistorial.value = false
+
+  if (!esAdmin.value) return
+
+  const id = idConsultaHistorial.value.trim()
+
+  if (!/^[1-9]\d{0,18}$/.test(id)) {
+    errorConsultaHistorial.value = 'Introduce un identificador de subasta válido.'
+    return
+  }
+
+  consultandoHistorial.value = true
+
+  try {
+    const datos = await consultarHistorialAdminPorId(id)
+    if (generacion !== generacionConsulta) return
+    consultaHistorial.value = datos
+  } catch (e) {
+    if (generacion !== generacionConsulta) return
+
+    if (e.status === 404) {
+      errorConsultaHistorial.value = 'No se encontró la subasta.'
+    } else if (e.status === 403) {
+      errorConsultaHistorial.value = 'No tienes permiso para consultar el historial.'
+    } else if (e.status !== 401) {
+      errorConsultaHistorial.value = 'No pudimos consultar el historial. Reinténtalo.'
+    }
+  } finally {
+    if (generacion === generacionConsulta) {
+      consultandoHistorial.value = false
+    }
+  }
+}
+
+function limpiarConsultaHistorial() {
+  ++generacionConsulta
+  idConsultaHistorial.value = ''
+  consultaHistorial.value = null
+  errorConsultaHistorial.value = ''
+  consultandoHistorial.value = false
+}
+
+
 // Estado de acciones de moderación (T2-06)
 const confirmandoAprobacion = ref(false)
 const mostrandoRechazo = ref(false)
@@ -23,6 +85,69 @@ const errorMotivo = ref('')
 const errorAccion = ref('')
 const procesandoAccion = ref(false)
 
+const dialogoAprobacion = ref(null)
+const dialogoRechazo = ref(null)
+
+function cancelarDecision() {
+  if (procesandoAccion.value) return
+  confirmandoAprobacion.value = false
+  mostrandoRechazo.value = false
+  errorAccion.value = ''
+  errorMotivo.value = ''
+}
+
+watch(
+  [confirmandoAprobacion, mostrandoRechazo],
+  async ([aprobar, rechazar], [antesAprobar, antesRechazar]) => {
+    await nextTick()
+
+    if (aprobar && confirmandoAprobacion.value) {
+      const dialogo = dialogoAprobacion.value
+      if (dialogo && !dialogo.open) dialogo.showModal()
+      dialogo?.querySelector('.btn-secundario')?.focus()
+    } else if (rechazar && mostrandoRechazo.value) {
+      const dialogo = dialogoRechazo.value
+      if (dialogo && !dialogo.open) dialogo.showModal()
+      dialogo?.querySelector('textarea')?.focus()
+    } else if (seleccionada.value && !confirmandoAprobacion.value && !mostrandoRechazo.value) {
+      const selector = antesRechazar
+        ? '.acciones-decision .btn-rechazar-outline'
+        : antesAprobar
+          ? '.acciones-decision .btn-primario'
+          : null
+
+      if (selector) document.querySelector(selector)?.focus()
+    }
+  }
+)
+
+function mantenerFocoDialogo(evento) {
+  if (evento.key !== 'Tab') return
+
+  const elementos = [...evento.currentTarget.querySelectorAll(
+    'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), a[href], [tabindex="0"]'
+  )].filter(el => el.getClientRects().length > 0)
+
+  if (!elementos.length) {
+    evento.preventDefault()
+    return
+  }
+
+  const primero = elementos[0]
+  const ultimo = elementos[elementos.length - 1]
+  const actual = document.activeElement
+
+  if (evento.shiftKey && (actual === primero || !elementos.includes(actual))) {
+    evento.preventDefault()
+    ultimo.focus()
+  } else if (!evento.shiftKey && (actual === ultimo || !elementos.includes(actual))) {
+    evento.preventDefault()
+    primero.focus()
+  }
+}
+
+
+const esAdmin = computed(() => sesion.usuario?.role === 'ADMIN')
 const longitudMotivo = computed(() => motivoRechazo.value.trim().length)
 
 const moneda = new Intl.NumberFormat('es-CO', {
@@ -49,15 +174,43 @@ function resetearControlesDecision() {
   errorAccion.value = ''
 }
 
+async function cargarHistorial(auctionId) {
+  const generacion = ++generacionHistorial
+  historialModeracion.value = []
+  errorHistorial.value = ''
+  if (!esAdmin.value || !auctionId) return
+
+  cargandoHistorial.value = true
+  try {
+    const datos = await obtenerHistorialModeracion(auctionId)
+    if (generacion !== generacionHistorial) return
+    historialModeracion.value = datos
+  } catch (e) {
+    if (generacion !== generacionHistorial) return
+    if (e.status === 403) {
+      errorHistorial.value = 'No tienes permiso para consultar el historial de moderación.'
+    } else if (e.status !== 401) {
+      errorHistorial.value = 'No pudimos cargar el historial de moderación.'
+    }
+  } finally {
+    if (generacion === generacionHistorial) cargandoHistorial.value = false
+  }
+}
+
 function abrirDetalle(item) {
   avisoBandeja.value = ''
   avisoConflicto.value = ''
   resetearControlesDecision()
   seleccionada.value = item
+  cargarHistorial(item.id)
 }
 
 function volverABandeja() {
+  ++generacionHistorial
+  cargandoHistorial.value = false
   resetearControlesDecision()
+  historialModeracion.value = []
+  errorHistorial.value = ''
   seleccionada.value = null
 }
 
@@ -139,6 +292,12 @@ async function confirmarRechazo() {
 async function cargarBandeja() {
   cargando.value = true
   error.value = ''
+  if (!esAdmin.value) {
+    error.value = 'No tienes permiso para acceder a esta sección.'
+    cargando.value = false
+    return
+  }
+
   try {
     const respuesta = await obtenerPendientesAdmin()
     const lista = Array.isArray(respuesta) ? respuesta : respuesta?.items || []
@@ -155,12 +314,13 @@ async function cargarBandeja() {
 }
 
 onMounted(cargarBandeja)
+onBeforeUnmount(() => { ++generacionHistorial; ++generacionConsulta })
 </script>
 
 <template>
   <section class="contenedor-admin">
-    <!-- Vista preliminar completa con acciones Aprobar / Rechazar (T2-06) -->
-    <template v-if="seleccionada">
+    <!-- Vista preliminar completa con historial de moderación y acciones Aprobar / Rechazar -->
+    <template v-if="seleccionada && esAdmin">
       <button type="button" class="btn-volver" @click="volverABandeja">
         &lt; Volver a la bandeja
       </button>
@@ -232,6 +392,51 @@ onMounted(cargarBandeja)
           </div>
         </dl>
 
+        <!-- Historial de moderación en solo lectura (exclusivo ADMIN) -->
+        <section
+          class="historial-moderacion"
+          aria-label="Historial de moderación"
+        >
+          <div class="encabezado-historial">
+            <h2>Historial de moderación</h2>
+            <span class="etiqueta-solo-lectura">Solo lectura</span>
+          </div>
+
+          <p v-if="cargandoHistorial" class="texto-suave">Cargando historial de rondas…</p>
+          <p v-else-if="errorHistorial" class="error-inline" role="alert">{{ errorHistorial }}</p>
+          <p v-else-if="!historialModeracion.length" class="texto-suave">
+            Sin decisiones previas registradas para esta subasta.
+          </p>
+
+          <ul v-else class="lista-rondas">
+            <li
+              v-for="registro in historialModeracion"
+              :key="registro.id || `${registro.reviewRound}-${registro.decidedAt}`"
+              class="item-ronda"
+            >
+              <div class="cabecera-ronda">
+                <strong>Ronda {{ registro.reviewRound || 1 }}</strong>
+                <span
+                  class="insignia-decision"
+                  :class="['APROBAR', 'APROBADA'].includes(registro.decision) ? 'decision-aprobada' : 'decision-rechazada'"
+                >
+                  {{ ['APROBAR', 'APROBADA'].includes(registro.decision) ? 'Aprobada' : 'Rechazada' }}
+                </span>
+                <span class="texto-suave">
+                  {{ formatearFechaCorta(registro.decidedAt || registro.createdAt) }}
+                  <template v-if="registro.moderatorName"> · {{ registro.moderatorName }}</template>
+                </span>
+              </div>
+              <p v-if="registro.reason" class="causa-ronda">
+                <strong>Causa / motivo:</strong> {{ registro.reason }}
+              </p>
+              <p v-else class="causa-ronda texto-suave">
+                Sin observaciones o motivo adicional registrado.
+              </p>
+            </li>
+          </ul>
+        </section>
+
         <div class="zona-decision">
           <p class="nota-aprobacion">
             Al aprobar, la subasta pasa a <strong>Activa</strong> y el reloj de {{ seleccionada.durationHours }} h empieza en ese momento.
@@ -240,7 +445,7 @@ onMounted(cargarBandeja)
           <p v-if="errorAccion" class="error-inline" role="alert">{{ errorAccion }}</p>
 
           <!-- Panel de confirmación de aprobación -->
-          <div v-if="confirmandoAprobacion" class="panel-confirmacion panel-aprobar" role="region" aria-label="Confirmar aprobación">
+          <dialog v-if="confirmandoAprobacion" ref="dialogoAprobacion" class="dialogo-decision" aria-modal="true" aria-label="Confirmar aprobación" @cancel.prevent="cancelarDecision" @keydown="mantenerFocoDialogo"><div class="panel-confirmacion panel-aprobar"><p v-if="errorAccion" class="error-inline" role="alert">{{ errorAccion }}</p>
             <strong>¿Confirmas aprobar y publicar «{{ seleccionada.title }}»?</strong>
             <p>La subasta será visible de inmediato en el catálogo público durante {{ seleccionada.durationHours }} horas.</p>
             <div class="botones-panel">
@@ -248,7 +453,7 @@ onMounted(cargarBandeja)
                 type="button"
                 class="btn-secundario"
                 :disabled="procesandoAccion"
-                @click="confirmandoAprobacion = false"
+                @click="cancelarDecision"
               >
                 Cancelar
               </button>
@@ -261,16 +466,20 @@ onMounted(cargarBandeja)
                 {{ procesandoAccion ? 'Aprobando…' : 'Confirmar aprobación' }}
               </button>
             </div>
-          </div>
+          </div></dialog>
 
-          <!-- Panel de rechazo con motivo obligatorio (Mockup "Rechazar solicitud") -->
+          <!-- Panel de rechazo con motivo obligatorio -->
+          <dialog v-else-if="mostrandoRechazo" ref="dialogoRechazo"
+            class="dialogo-decision" aria-modal="true"
+            aria-labelledby="titulo-dialogo-rechazo"
+            @cancel.prevent="cancelarDecision"
+            @keydown="mantenerFocoDialogo">
           <form
-            v-else-if="mostrandoRechazo"
             class="panel-confirmacion panel-rechazar"
             novalidate
             @submit.prevent="confirmarRechazo"
           >
-            <h2>Rechazar solicitud</h2>
+            <h2 id="titulo-dialogo-rechazo">Rechazar solicitud</h2><p v-if="errorAccion" class="error-inline" role="alert">{{ errorAccion }}</p>
             <p class="ayuda-panel">El vendedor verá este motivo y podrá corregir y reenviar.</p>
 
             <label for="motivo-rechazo">Motivo del rechazo</label>
@@ -294,7 +503,7 @@ onMounted(cargarBandeja)
                 type="button"
                 class="btn-secundario"
                 :disabled="procesandoAccion"
-                @click="mostrandoRechazo = false"
+                @click="cancelarDecision"
               >
                 Cancelar
               </button>
@@ -306,9 +515,9 @@ onMounted(cargarBandeja)
                 {{ procesandoAccion ? 'Rechazando…' : 'Confirmar rechazo' }}
               </button>
             </div>
-          </form>
+          </form></dialog>
 
-          <!-- Botones principales de decisión (Mockup) -->
+          <!-- Botones principales de decisión -->
           <div v-else class="acciones-decision">
             <button type="button" class="btn-rechazar-outline" @click="iniciarRechazo">
               Rechazar
@@ -328,11 +537,72 @@ onMounted(cargarBandeja)
           <h1>Bandeja de revisión</h1>
           <p class="subtitulo">Solicitudes privadas pendientes de moderación antes de publicarse en el catálogo.</p>
         </div>
-        <button type="button" class="btn-secundario" :disabled="cargando" @click="cargarBandeja">
+        <button v-if="esAdmin" type="button" class="btn-secundario" :disabled="cargando" @click="cargarBandeja">
           Actualizar
         </button>
       </header>
 
+      <section v-if="esAdmin" class="consulta-historial" aria-labelledby="titulo-consulta-historial">
+        <h2 id="titulo-consulta-historial">Consultar historial de moderación</h2>
+        <p>Consulta las decisiones de una subasta, incluso después de aprobarla, rechazarla o finalizarla.</p>
+
+        <form class="form-consulta-historial" @submit.prevent="consultarHistorialIndependiente">
+          <div class="campo-consulta-historial">
+            <label for="id-consulta-historial">Identificador de subasta</label>
+            <input
+              id="id-consulta-historial"
+              v-model="idConsultaHistorial"
+              type="text"
+              inputmode="numeric"
+              maxlength="19"
+              placeholder="Ej.: 10"
+              :aria-invalid="!!errorConsultaHistorial"
+              aria-describedby="ayuda-consulta-historial"
+              @input="++generacionConsulta; consultaHistorial = null; errorConsultaHistorial = ''; consultandoHistorial = false"
+            />
+            <small id="ayuda-consulta-historial">El identificador corresponde al número de la subasta.</small>
+          </div>
+
+          <button type="submit" class="btn-primario" :disabled="consultandoHistorial">
+            Consultar historial
+          </button>
+          <button type="button" class="btn-secundario" @click="limpiarConsultaHistorial">
+            Limpiar consulta
+          </button>
+        </form>
+
+        <p v-if="consultandoHistorial" role="status">Cargando historial…</p>
+        <p v-else-if="errorConsultaHistorial" class="error-inline" role="alert">{{ errorConsultaHistorial }}</p>
+
+        <div v-else-if="consultaHistorial" class="resultado-consulta-historial">
+          <h3>{{ consultaHistorial.title }}</h3>
+          <p>Subasta #{{ consultaHistorial.auctionId }} · {{ consultaHistorial.status }}</p>
+          <span class="etiqueta-solo-lectura">Solo lectura</span>
+
+          <p v-if="!consultaHistorial.decisiones.length">
+            Sin decisiones previas registradas para esta subasta.
+          </p>
+
+          <ul v-else class="lista-rondas">
+            <li v-for="registro in consultaHistorial.decisiones"
+                :key="registro.reviewRound"
+                class="item-ronda">
+              <div class="cabecera-ronda">
+                <strong>Ronda {{ registro.reviewRound }}</strong>
+                <span class="insignia-decision"
+                      :class="['APROBAR','APROBADA'].includes(registro.decision) ? 'decision-aprobada' : 'decision-rechazada'">
+                  {{ ['APROBAR','APROBADA'].includes(registro.decision) ? 'Aprobada' : 'Rechazada' }}
+                </span>
+              </div>
+              <p class="causa-ronda">Moderador: {{ registro.moderatorName }}</p>
+              <p class="causa-ronda">Fecha: {{ registro.decidedAt ? new Date(registro.decidedAt).toLocaleString('es-CO') : 'No disponible' }}</p>
+              <p class="causa-ronda">
+                <strong>Causa / motivo:</strong> {{ registro.reason || 'Sin observaciones adicionales.' }}
+              </p>
+            </li>
+          </ul>
+        </div>
+      </section>
       <p v-if="avisoConflicto" class="aviso-conflicto" role="alert">
         ⓘ {{ avisoConflicto }}
       </p>
@@ -342,7 +612,7 @@ onMounted(cargarBandeja)
 
       <div v-if="error" class="estado-caja error-caja" role="alert">
         <p>{{ error }}</p>
-        <button type="button" class="btn-secundario" @click="cargarBandeja">Reintentar</button>
+        <button v-if="esAdmin" type="button" class="btn-secundario" @click="cargarBandeja">Reintentar</button>
       </div>
 
       <div v-else-if="cargando" class="estado-caja" role="status">
@@ -658,6 +928,89 @@ onMounted(cargarBandeja)
   flex-wrap: wrap;
 }
 
+/* Historial de moderación (solo lectura) */
+.historial-moderacion {
+  grid-column: 1 / -1;
+  padding-top: 1rem;
+  border-top: 1px solid var(--borde);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.encabezado-historial {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.encabezado-historial h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.etiqueta-solo-lectura {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--suave);
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+}
+
+.lista-rondas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.item-ronda {
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.cabecera-ronda {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.insignia-decision {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.18rem 0.6rem;
+  border-radius: 999px;
+}
+
+.decision-aprobada {
+  background: var(--menta);
+  color: var(--menta-texto);
+}
+
+.decision-rechazada {
+  background: var(--error-fondo);
+  color: var(--error-texto);
+}
+
+.causa-ronda {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--texto);
+}
+
 .zona-decision {
   grid-column: 1 / -1;
   padding-top: 1rem;
@@ -829,7 +1182,134 @@ button:disabled {
 
 @media (max-width: 720px) {
   .tarjeta-detalle {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    padding: 1rem;
+    gap: 1rem;
+    overflow-wrap: anywhere;
   }
+
+  .tarjeta-detalle > * {
+    min-width: 0;
+  }
+
+  .tarjeta-detalle .texto-suave {
+    white-space: normal;
+  }
+
+  .tarjeta-detalle .fila-datos {
+    gap: 1rem;
+  }
+
+  .tarjeta-detalle .dato {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .tarjeta-detalle .marco-imagen img {
+    max-width: 100%;
+  }
+
+  .acciones-decision > button,
+  .botones-panel > button {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .pie-textarea {
+    flex-wrap: wrap;
+  }
+}
+
+.consulta-historial {
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  padding: 1rem;
+  margin-bottom: 1.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.consulta-historial h2 {
+  font-size: 1.15rem;
+  margin-top: 0;
+}
+
+.form-consulta-historial {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: .75rem;
+}
+
+.campo-consulta-historial {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 220px;
+  min-width: 0;
+  gap: .35rem;
+}
+
+.campo-consulta-historial input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--borde-campo);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  padding: .6rem;
+}
+
+.form-consulta-historial button {
+  min-height: 44px;
+}
+
+.resultado-consulta-historial {
+  margin-top: 1rem;
+}
+
+.resultado-consulta-historial .lista-rondas {
+  margin-top: .75rem;
+}
+
+@media (max-width: 480px) {
+  .form-consulta-historial {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .campo-consulta-historial {
+    flex-basis: auto;
+  }
+}
+
+.dialogo-decision {
+  box-sizing: border-box;
+  width: min(540px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 0;
+  border: 1px solid var(--borde, #888);
+  border-radius: 14px;
+  background: var(--superficie, Canvas);
+  color: var(--texto, CanvasText);
+}
+
+.dialogo-decision::backdrop {
+  background: rgba(0, 0, 0, .58);
+}
+
+.dialogo-decision textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.dialogo-decision :focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
 }
 </style>

@@ -482,6 +482,11 @@ for (const [vista, carga, permiso, error] of [
 ]) {
   for (const status of [403, 503]) {
     test('S2-F08 ' + carga + ' HTTP ' + status, async t => {
+      const anterior = sesion.usuario
+      sesion.usuario = vista === Bandeja
+        ? { id: 1, role: 'ADMIN' }
+        : { id: 2, role: 'USER' }
+      t.after(() => { sesion.usuario = anterior })
       t.mock.method(globalThis, 'fetch', async url => url.endsWith('/categories')
         ? Response.json([]) : Response.json({}, { status }))
       const root = nodo('root')
@@ -576,3 +581,29 @@ for (const canResubmit of [true, false, undefined]) {
     }
   })
 }
+
+test('T4-07 USER no consulta la bandeja ni el historial ADMIN', async t => {
+  const anterior = sesion.usuario
+  sesion.usuario = { id: 2, role: 'USER' }
+  let consultas = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    consultas++
+    return Response.json([], { status: 200 })
+  })
+  const root = nodo('root')
+  const app = renderer.createApp(Bandeja)
+  app.provide(routerKey, {})
+  app.component('RouterLink', {
+    props: ['to'],
+    render() { return this.$slots.default() }
+  })
+  app.mount(root)
+  t.after(() => {
+    app.unmount()
+    sesion.usuario = anterior
+  })
+  await esperar()
+  const texto = recorrer(root).map(el => el.texto).join(' ')
+  assert.match(texto, /No tienes permiso para acceder a esta sección/)
+  assert.equal(consultas, 0)
+})

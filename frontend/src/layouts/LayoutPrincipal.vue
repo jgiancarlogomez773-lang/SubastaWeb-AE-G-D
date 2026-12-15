@@ -33,6 +33,7 @@ const enlacesUsuario = [
 const enlacesAdmin = [
   { to: '/', texto: 'Catálogo', icono: 'catalogo' },
   { to: '/admin', texto: 'Bandeja de revisión', icono: 'bandeja' },
+  { to: '/admin/usuarios', texto: 'Usuarios', icono: 'usuarios' },
 ]
 
 const enlaces = computed(() => {
@@ -111,6 +112,12 @@ async function cerrar() {
             <svg v-else-if="e.icono === 'subastas' || e.icono === 'bandeja'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M3 7h18v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
               <path d="M3 7l2-3h14l2 3M9 12h6" stroke-linecap="round" />
+            </svg>
+            <svg v-else-if="e.icono === 'usuarios'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="9" cy="8" r="3.5" />
+              <path d="M3 19c0-3.3 2.7-6 6-6s6 2.7 6 6" stroke-linecap="round" />
+              <circle cx="17.5" cy="9.5" r="2.5" />
+              <path d="M16 19c0-2.1 1.4-3.9 3.5-4.4" stroke-linecap="round" />
             </svg>
             <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="9" />
