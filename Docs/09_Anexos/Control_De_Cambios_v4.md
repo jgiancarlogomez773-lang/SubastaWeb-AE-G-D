@@ -31,3 +31,12 @@ Ahora existe el **Plan vigente v4** con fichas de las 72 tareas (predecesoras, r
 ## Decisiones pendientes de producto
 
 Confirmar horas reales, versión exacta de herramientas, servidor de demo, política institucional de datos personales, duración de subasta, monto inicial e incremento, mecanismo de almacenamiento y visibilidad pública de alias. Estas condiciones no se presentan como aprobadas.
+
+## Ampliación de responsabilidades de Producto — 13/12/2026
+
+Desde la autorización de PO-01 del 13/12/2026 (issue #133) hasta el cierre formal y la entrega definitiva de SubastaWeb, PO-02 puede tomar decisiones de Producto, priorizar el backlog, definir el alcance, validar y aceptar entregables de forma autónoma y no exclusiva. Ambos PO conservan estas facultades y pueden actuar sin autorización adicional. Si no hay consenso, PO-01 mantiene la responsabilidad final. El acuerdo no altera aprobaciones, asignaciones ni validaciones previas a la línea base. Se mantienen los requisitos, criterios de aceptación, pruebas, dependencias y condiciones P0.
+
+- Evidencia: https://github.com/jgiancarlogomez773-lang/SubastaWeb-AE-G-D/issues/133
+- [Acta del acuerdo](../10_Actas/Acta_Ampliacion_Responsabilidades_Producto.md).
+- Compatibilidad con reglas académicas externas: pendiente de verificación.
+- [Manifiesto complementario del acuerdo](Manifest_SHA256_v4_133.txt). El manifiesto v4 original se conserva como registro histórico.

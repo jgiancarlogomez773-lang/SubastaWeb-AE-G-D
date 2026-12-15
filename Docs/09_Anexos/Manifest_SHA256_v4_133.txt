@@ -1,0 +1,28 @@
+# SubastaWeb v4 | Paso 272 | Acuerdo de Producto #133
+# SHA-256 de los blobs de Git sin cabecera. Rutas relativas a Docs/. Se conserva el manifiesto histórico.
+# Git Bash desde la raíz. Copiar el bloque sin el prefijo "# ". Usar rev=HEAD tras el commit
+# o rev= para el índice tras preparar los doce archivos. Para regenerar las filas desde el índice,
+# reemplazar "diff -u <(filas) -" por "cat". El checkout local puede usar LF o CRLF.
+# (
+# set -euo pipefail
+# rev=HEAD
+# m=Docs/09_Anexos/Manifest_SHA256_v4_133.txt
+# filas() { git cat-file blob "$rev:$m" | tr -d '\r' | grep -E '^[0-9a-f]{64}  ' ; }
+# test "$(filas | cut -c67- | sort -u | wc -l)" -eq 11
+# filas | while read -r hash ruta; do
+#   suma=$(git cat-file blob "$rev:Docs/$ruta" | sha256sum)
+#   printf '%s  %s\n' "${suma%% *}" "$ruta"
+# done | diff -u <(filas) -
+# echo '11 documentos verificados'
+# )
+f98208c83a04986a0733275801ddf701c2f69dee73986ef410e75ca133960e97  00_LEEME.md
+2750fa85f82e5f80400f415f0eca0ed42fe9521b054222dd8da06ed57ff8198c  01_SRS/SRS_SubastaWeb_Completo_v4.docx
+10c49547aa0e31c1520d456755fe835205bcb817eb5f617f9217451986a19951  01_SRS/SRS_SubastaWeb_Completo_v4.md
+f7d7e760d7bdfe10d1ea44400eada04571e87b39bf72ddcfc9a1d7493452daf2  02_PRD/PRD_SubastaWeb_v4.docx
+145430f30c8f14a731aadd97df80932376977519a4dd9a78f5393b287199c651  02_PRD/PRD_SubastaWeb_v4.md
+10b106e1a9dbdb6035422c7cafff9c151afe1d827496ebaaf105cb8b72b178ea  04_Historias_y_Tareas/01_PLAN_VIGENTE_v4_Tareas_Detalladas_y_Dependencias.docx
+f04b57de8e270c0a134adfe3e73e9a906af6982d9d5098e39991e86f7993a535  04_Historias_y_Tareas/01_PLAN_VIGENTE_v4_Tareas_Detalladas_y_Dependencias.md
+63cc88967ed5ee40ae4475bde41e2e90bfd81dfac84bfc9afda1c51895ae92a7  05_Scrum/Plan_Scrum_v4_12_Estudiantes.docx
+1bade53ebb374a9c8ee98880ca91b025efc6ed8ae4cb0d8d389deb88b0a1ae18  05_Scrum/Plan_Scrum_v4_12_Estudiantes.md
+23953a9749036b09d8f2f9d29aed3c70048280e5e392667bce86fe08320ef0f0  09_Anexos/Control_De_Cambios_v4.md
+ce97803cbbc61f466b4e285e2b38cce15ae18eb00b852633cfb950327c964526  10_Actas/Acta_Ampliacion_Responsabilidades_Producto.md
